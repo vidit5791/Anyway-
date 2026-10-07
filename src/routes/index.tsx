@@ -5,13 +5,14 @@ import { useEffect, useState } from "react";
 import gradientBlueRed from "@/assets/gradient-blue-red.jpg.asset.json";
 import gradientMulticolor from "@/assets/gradient-multicolor.jpg.asset.json";
 import gradientPurpleOrange from "@/assets/gradient-purple-orange.jpg.asset.json";
+import { AppPreview, DownloadGuide, Faq, PathChooser, Recommender } from "@/components/site-sections";
 import gridlineMark from "@/assets/gridline-mark.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Gridline | The coding agent that plans before it patches" },
-      { name: "description", content: "Gridline plans, asks clarifying questions, edits across files and proves its work." },
+      { name: "description", content: "Gridline plans, asks clarifying questions, edits across files and proves its work. Get feature recommendations, a download guide and answers." },
       { property: "og:title", content: "Gridline | Plans before patches" },
       { property: "og:description", content: "The coding agent that plans before it patches." },
       { property: "og:type", content: "website" },
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const navLinks = ["Product", "Features", "Teams", "Docs", "Research"];
+const navLinks = ["Product", "Features", "Recommend", "Download", "FAQ"];
 
 function Logo({ large = false }: { large?: boolean }) {
   return (
@@ -39,6 +40,7 @@ function Index() {
   const [scrolled, setScrolled] = useState(false);
   const [noteStep, setNoteStep] = useState(0);
   const [memoryStep, setMemoryStep] = useState(0);
+  const [chooser, setChooser] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 48);
@@ -84,6 +86,7 @@ function Index() {
             <h1>The coding agent that plans before it patches</h1>
             <p>Plans, asks clarifying questions, edits across files and proves its work, in the editor, the terminal and everywhere your team works.</p>
             <a className="button button-olive button-large shine" href="#download">Download for free <ArrowDown /></a>
+            <button type="button" className="path-trigger" onClick={() => setChooser(true)}>Code or vibecode? Pick your path <ArrowRight /></button>
             <span className="availability"><Check /> Available for macOS, Windows and Linux</span>
           </div>
           <HeroVisual noteStep={noteStep} />
@@ -106,6 +109,8 @@ function Index() {
           <ProcessRow reverse eyebrow="While you code" title="Give it your full attention" text="Write as much or as little as you like. Agents work in the background, in their own workspaces, and stay out of your way." variant="violet" items={["Add rate limiting · Editing", "Fix sign-in redirect · Testing", "Polish usage chart · Ready"]} />
           <ProcessRow eyebrow="After you code" title="Review, done" text="Diffs, test results and a drafted pull request are ready the moment an agent finishes, so you can move things forward." variant="blue" items={["List changes", "Write PR description", "+3 −1 in router.ts · tests passing"]} />
         </section>
+
+        <AppPreview />
 
         <section className="memory-section">
           <div className="memory-inner">
@@ -140,19 +145,25 @@ function Index() {
           </div>
         </section>
 
+        <Recommender />
+
         <section className="context-section section wrap" id="teams">
           <h2>Use your context anywhere</h2>
           <p>No more copy-pasting into other tools. Connect the tools you already use and let them see what you’re working on.</p>
           <div className="context-chips">{["Git", "Terminal", "Issue tracker", "Chat", "Docs", "Design files", "CI", "Deploys"].map((item) => <span key={item}>{item}</span>)}</div>
         </section>
 
-        <section className="closing-section" id="download">
+        <DownloadGuide />
+        <Faq />
+
+        <section className="closing-section">
           <h2>Take Gridline for a spin.</h2>
           <div><a className="button button-light" href="#download">Download for free</a><a className="button button-outline-light" href="mailto:hello@substrate.dev">Talk to us</a></div>
           <p>Available for macOS, Windows and Linux</p>
         </section>
       </main>
       <Footer />
+      <PathChooser open={chooser} onClose={() => setChooser(false)} />
     </div>
   );
 }
