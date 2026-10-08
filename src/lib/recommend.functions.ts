@@ -42,7 +42,7 @@ export const recommendFeatures = createServerFn({ method: "POST" })
       const match = text.match(/\{[\s\S]*\}/);
       const parsed = match ? (JSON.parse(match[0]) as { picks?: { id: string; reason: string }[] }) : {};
       const recommendations = (parsed.picks ?? [])
-        .map((p) => {
+        .map((p): Recommendation | null => {
           const f = gridlineFeatures.find((x) => x.id === p.id);
           return f ? { id: f.id, name: f.name, reason: String(p.reason ?? "").slice(0, 220) } : null;
         })
