@@ -59,7 +59,7 @@ export function AppPreview() {
   const [done, setDone] = useState(0);
   const [accepted, setAccepted] = useState(false);
   useEffect(() => { const t = window.setInterval(() => setDone((d) => (d + 1) % (plan.length + 2)), 1400); return () => window.clearInterval(t); }, []);
-  const file = files[active];
+  const file = files[active] ?? files[0]!;
   return (
     <section className="preview-section section wrap" id="preview">
       <span className="mono-label eyebrow">The app</span>
