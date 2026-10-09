@@ -1,4 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { ArrowRight, Code2, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { recommendFeatures, type Recommendation } from "@/lib/recommend.functions";
@@ -59,11 +60,13 @@ export function AppPreview() {
   const [done, setDone] = useState(0);
   const [accepted, setAccepted] = useState(false);
   useEffect(() => { const t = window.setInterval(() => setDone((d) => (d + 1) % (plan.length + 2)), 1400); return () => window.clearInterval(t); }, []);
-  const file = files[active] ?? files[0]!;
+   const file = files[active] ?? files[0];
+   if (!file) return null;
   return (
     <section className="preview-section section wrap" id="preview">
       <span className="mono-label eyebrow">The app</span>
       <h2>An editor, a plan and an agent, side by side.</h2>
+      <Link className="button button-olive" to="/app">Open GridlineEditor <ArrowRight /></Link>
       <div className="ide" role="img" aria-label="Gridline app preview">
         <div className="ide-top"><div className="window-dots"><i /><i /><i /></div><span>gridline — api</span><span className="ide-branch">feat/router</span></div>
         <div className="ide-body">
