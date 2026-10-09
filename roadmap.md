@@ -1,3 +1,3 @@
-- [ ] Build the uploaded Gridline welcome screen and editor workspace at /app.
-- [ ] Connect website preview and path chooser to the workspace.
-- [ ] Verify file editing, export, and accept/reject review flows.
+- [x] Build the uploaded Gridline welcome screen and editor workspace at /app.
+- [x] Connect website preview and path chooser to the workspace.
+- [x] Verify file editing, export, and accept/reject review flows.
