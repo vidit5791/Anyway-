@@ -1,3 +1,5 @@
 - [x] Build the uploaded Gridline welcome screen and editor workspace at /app.
 - [x] Connect website preview and path chooser to the workspace.
 - [x] Verify file editing, export, and accept/reject review flows.
+- [ ] Replace the website mock preview with the working /app workspace.
+- [ ] Check supplied documentation for real release specs and feature descriptions; apply supported details only.
