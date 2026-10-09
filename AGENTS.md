@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Keep marketing content static and component-driven because Gridline v1 has no backend.
+- Keep the browser editor on /app with session-only file state and explicit file import/export; desktop shell and general coding-agent execution remain labeled in development.
+- Use the diff library for review comparisons and apply proposals only after explicit acceptance, preserving original content on rejection.
