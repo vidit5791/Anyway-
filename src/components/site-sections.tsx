@@ -48,43 +48,13 @@ export function Recommender() {
 }
 
 /* ---------- App preview ---------- */
-const files = [
-  { name: "router.ts", t: "TS", lines: [["", "import { limit } from './rate';"], ["", ""], ["", "export function route(req) {"], ["d", "  return handle(req);"], ["a", "  if (!limit.take(req.ip)) return tooMany();"], ["a", "  return handle(req);"], ["", "}"]] },
-  { name: "rate.ts", t: "TS", lines: [["a", "export const limit = bucket({"], ["a", "  capacity: 60,"], ["a", "  refillPerSec: 1,"], ["a", "});"]] },
-  { name: "router.test.ts", t: "TS", lines: [["", "test('rejects burst', () => {"], ["a", "  expect(burst(61).status).toBe(429);"], ["", "});"]] },
-];
-const plan = ["Trace request path in router.ts", "Add token bucket in rate.ts", "Cover burst case in tests", "Run 18 checks"];
-
 export function AppPreview() {
-  const [active, setActive] = useState(0);
-  const [done, setDone] = useState(0);
-  const [accepted, setAccepted] = useState(false);
-  useEffect(() => { const t = window.setInterval(() => setDone((d) => (d + 1) % (plan.length + 2)), 1400); return () => window.clearInterval(t); }, []);
-   const file = files[active] ?? files[0];
-   if (!file) return null;
   return (
     <section className="preview-section section wrap" id="preview">
       <span className="mono-label eyebrow">The app</span>
       <h2>An editor, a plan and an agent, side by side.</h2>
       <Link className="button button-olive" to="/app">Open GridlineEditor <ArrowRight /></Link>
-      <div className="ide" role="img" aria-label="Gridline app preview">
-        <div className="ide-top"><div className="window-dots"><i /><i /><i /></div><span>gridline — api</span><span className="ide-branch">feat/router</span></div>
-        <div className="ide-body">
-          <aside className="ide-files"><small>Explorer</small>{files.map((f, i) => <button key={f.name} className={i === active ? "on" : ""} onClick={() => setActive(i)}><b>{f.t}</b>{f.name}</button>)}</aside>
-          <div className="ide-editor">
-            <div className="ide-tabs">{files.map((f, i) => <button key={f.name} className={i === active ? "on" : ""} onClick={() => setActive(i)}>{f.name}</button>)}</div>
-            <div className="ide-review"><span>Agent proposed {accepted ? "changes — accepted" : "3 changes"}</span>{!accepted && <><button onClick={() => setAccepted(true)} className="p">Accept</button><button onClick={() => setAccepted(true)}>Reject</button></>}</div>
-            <pre className="ide-code">{file.lines.map(([k, l], i) => <div key={i} className={accepted ? (k === "d" ? "hide" : "") : k}><span>{i + 1}</span><i>{accepted ? " " : k === "a" ? "+" : k === "d" ? "−" : " "}</i>{l}</div>)}</pre>
-          </div>
-          <aside className="ide-agent">
-            <small>Agent · Plan</small>
-            <div className="ide-msg">Add rate limiting to the router</div>
-            <div className="ide-plan">{plan.map((p, i) => <div key={p} className={i < done ? "ok" : i === done ? "run" : ""}>{p}</div>)}</div>
-            <div className="ide-composer">Ask Gridline…<span>↑</span></div>
-          </aside>
-        </div>
-        <div className="ide-status"><span>● 3 agents</span><span>tests {done > plan.length ? "passing" : "running"}</span></div>
-      </div>
+      <iframe className="workspace-preview" src="/app" title="GridlineEditor interactive workspace" loading="lazy" />
     </section>
   );
 }
