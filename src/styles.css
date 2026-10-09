@@ -75,3 +75,4 @@ a { color: inherit; text-decoration: none; } button { font: inherit; } h1,h2,h3,
 .chooser-dl { display:block; margin-top:20px; text-align:center; font-size:14px; color:var(--muted-foreground); text-decoration:underline; }
 @media (max-width:900px) { .recommend-grid,.download-grid { grid-template-columns:1fr; }.ide-body { grid-template-columns:1fr; }.ide-files { display:none; }.ide-agent { border-top:1px solid var(--border); } }
 @media (max-width:560px) { .chooser { padding:26px 20px; }.chooser-grid { grid-template-columns:1fr; }.faq-item button { font-size:17px; } }
+.workspace-preview { display:block; width:100%; height:640px; margin-top:32px; border:1px solid var(--border); border-radius:8px; background:var(--card); }
