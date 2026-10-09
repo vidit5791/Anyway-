@@ -148,8 +148,8 @@ export function PathChooser({ open, onClose }: { open: boolean; onClose: () => v
         <span className="mono-label">Pick your path</span>
         <h3 id="chooser-title">How do you build?</h3>
         <div className="chooser-grid">
-          <a href="#preview" onClick={onClose} className="path-card"><Code2 /><h4>Code</h4><p>You write the code. Gridline plans, edits across files and hands you diffs to review.</p><span>See the editor <ArrowRight /></span></a>
-          <a href="#recommend" onClick={onClose} className="path-card dark"><Sparkles /><h4>Vibecode</h4><p>Describe what you want in plain words. Agents draft the plan and the changes for you.</p><span>Find your features <ArrowRight /></span></a>
+          <Link to="/app" onClick={onClose} className="path-card"><Code2 /><h4>Code</h4><p>Open your files, edit code and export your changes in GridlineEditor.</p><span>Open the editor <ArrowRight /></span></Link>
+          <Link to="/app" onClick={onClose} className="path-card dark"><Sparkles /><h4>Vibecode</h4><p>Try the theme workflow: answer a question, approve a plan and review the diff. General agents are in development.</p><span>Try the workspace <ArrowRight /></span></Link>
         </div>
         <a className="chooser-dl" href="#download" onClick={onClose}>Or skip ahead to the download guide</a>
       </div>
