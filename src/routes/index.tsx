@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, Check, GitBranch, Lock, Menu, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -6,7 +6,7 @@ import gradientBlueRed from "@/assets/gradient-blue-red.jpg.asset.json";
 import gradientMulticolor from "@/assets/gradient-multicolor.jpg.asset.json";
 import gradientPurpleOrange from "@/assets/gradient-purple-orange.jpg.asset.json";
 import { AppPreview, DownloadGuide, Faq, PathChooser, Recommender } from "@/components/site-sections";
-import gridlineMark from "@/assets/gridline-mark.png.asset.json";
+import gridlineLogo from "@/assets/gridline-logo.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,12 +26,7 @@ const navLinks = ["Product", "Features", "Recommend", "Download", "FAQ"];
 
 function Logo({ large = false }: { large?: boolean }) {
   return (
-    <span className="brand-logo">
-      <span className={large ? "logo-tile logo-tile-large" : "logo-tile"}>
-        <img src={gridlineMark.url} alt="" />
-      </span>
-      {!large && <span>gridline</span>}
-    </span>
+    <img className={large ? "brand-logo brand-logo-large" : "brand-logo"} src={gridlineLogo.url} alt="Gridline" width={1378} height={346} />
   );
 }
 
@@ -194,6 +189,13 @@ function Principle({ number, quote, image, symbol, variant }: { number: string; 
 function Feature({ title, text, image, variant, wide = false }: { title: string; text: string; image?: string; variant?: string; wide?: boolean }) { return <article className={`feature-card ${wide ? "wide" : ""} ${variant ?? ""}`} style={image ? { backgroundImage: `url(${image})` } : undefined}><h3>{title}</h3><p>{text}</p></article>; }
 
 function Footer() {
-  const groups = { Product: ["Editor", "Agents", "Memory", "CLI & API", "Download"], Features: ["Tab completion", "Plan mode", "Review", "Browser checks", "Security"], Resources: ["Docs", "Research", "Changelog", "Help"], Company: ["About", "Studio", "Leadership", "Careers"], Connect: ["GitHub", "LinkedIn", "X", "YouTube"] };
-  return <footer className="footer"><div className="wrap"><div className="footer-grid">{Object.entries(groups).map(([group, links]) => <div key={group}><h4>{group}</h4>{links.map((link) => <a key={link} href={link === "Help" || link === "Careers" ? "mailto:hello@substrate.dev" : "#top"}>{link}</a>)}</div>)}</div><div className="copyright"><span>© 2026 Gridline · Made by <u>Substrate</u></span><span>Also from Substrate: <u>Kernel</u> · <u>Folio</u></span></div><div className="wordmark"><Logo large />gridline</div></div></footer>;
+  return <footer className="footer"><div className="wrap">
+    <nav className="footer-grid" aria-label="Footer">
+      <div><h4>Product</h4><Link to="/app">GridlineEditor</Link><a href="#agents">GridlineAgents</a><a href="#download">Download</a></div>
+      <div><h4>Explore</h4><a href="#features">Features</a><a href="#recommend">Feature finder</a><a href="#teams">Teams</a></div>
+      <div><h4>Resources</h4><a href="#preview">App preview</a><a href="#download">System requirements</a><a href="#faq">FAQ</a></div>
+    </nav>
+    <div className="copyright"><span>© 2026 Gridline · Made by Substrate</span><a href="#top" className="back-to-top">Back to top <ArrowRight aria-hidden="true" /></a></div>
+    <a className="wordmark" href="#top" aria-label="Gridline home"><Logo large /></a>
+  </div></footer>;
 }
