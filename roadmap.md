@@ -1,5 +1,7 @@
 - [x] Build the uploaded Gridline welcome screen and editor workspace at /app.
 - [x] Connect website preview and path chooser to the workspace.
 - [x] Verify file editing, export, and accept/reject review flows.
-- [ ] Replace the website mock preview with the working /app workspace.
-- [ ] Check supplied documentation for real release specs and feature descriptions; apply supported details only.
+- [x] Replace the website mock preview with the working /app workspace.
+- [x] Check supplied documentation and owner clarifications; enrich the feature catalog and show proposed release targets only.
+- [ ] Apply exact OS minima and RAM/disk allocations: blocked on revised PRD 1.1 table (uploaded file is PRD 1.0).
+- [ ] Enable real installers: blocked on uploaded release builds and confirmed download URLs.
