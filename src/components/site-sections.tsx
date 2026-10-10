@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Code2, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { recommendFeatures, type Recommendation } from "@/lib/recommend.functions";
+import { Button } from "@/components/ui/button";
+import { releaseConfig } from "@/lib/release-config";
 
 /* ---------- AI recommender ---------- */
 const examples = [
@@ -60,11 +62,7 @@ export function AppPreview() {
 }
 
 /* ---------- Download guide ---------- */
-const platforms = {
-  macOS: { file: "Gridline-x.y.z-universal.dmg", req: ["macOS [version] or later", "Apple silicon or Intel", "[X] GB RAM, [X] GB disk"], steps: ["Open the .dmg and drag Gridline to Applications.", "Launch Gridline and open a project folder.", "Optional: install the CLI from the command palette."] },
-  Windows: { file: "Gridline-x.y.z-setup.exe", req: ["Windows [version] or later (64-bit)", "x64 or ARM64", "[X] GB RAM, [X] GB disk"], steps: ["Run the installer and follow the prompts.", "Launch Gridline from the Start menu.", "Open a folder or clone a repository."] },
-  Linux: { file: "gridline_x.y.z_amd64.deb · .rpm · .AppImage", req: ["[Distribution / glibc version]", "x64 or ARM64", "[X] GB RAM, [X] GB disk"], steps: ["Install with your package manager, or mark the AppImage executable.", "Run gridline from your launcher or terminal.", "Open a folder or clone a repository."] },
-} as const;
+const platforms = releaseConfig.platforms;
 type Platform = keyof typeof platforms;
 
 export function DownloadGuide() {
@@ -74,12 +72,12 @@ export function DownloadGuide() {
   return (
     <section className="download-section section wrap" id="download">
       <span className="mono-label eyebrow">Download guide</span>
-      <h2>Install Gridline in a couple of minutes.</h2>
+      <h2>Gridline early-access downloads</h2>
       <div className="os-tabs" role="tablist">{(Object.keys(platforms) as Platform[]).map((k) => <button role="tab" aria-selected={k === os} key={k} onClick={() => setOs(k)}>{k}</button>)}</div>
       <div className="download-grid" key={os}>
-        <div className="dl-card dl-main"><small>Installer</small><h3>Gridline for {os}</h3><code>{p.file}</code><a className="button button-olive" href="#download">Download for {os} <ArrowRight /></a><p className="placeholder-note">Version numbers and requirements are placeholders until release details are final.</p></div>
-        <div className="dl-card"><small>System requirements</small><ul>{p.req.map((r) => <li key={r}>{r}</li>)}</ul></div>
-        <div className="dl-card"><small>Setup</small><ol>{p.steps.map((s) => <li key={s}>{s}</li>)}</ol></div>
+        <div className="dl-card dl-main"><small>{releaseConfig.status} · {releaseConfig.channel}</small><h3>Gridline {releaseConfig.version} for {os}</h3><code>{p.packages}</code><Button disabled variant="outline">Installer not yet available</Button><p className="placeholder-note">Release version and packages are proposed. Downloads will be enabled after builds are uploaded.</p></div>
+        <div className="dl-card"><small>Proposed system targets</small><ul><li>{p.minimumOS}</li><li>{p.chips}</li><li>RAM targets: 8 GB / 16 GB</li><li>Free disk target: 1 GB + 2 GB</li></ul><p className="placeholder-note">Not verified on real hardware. Minimum and recommended allocations await the revised table.</p></div>
+        <div className="dl-card"><small>Planned setup</small><ol>{p.steps.map((s) => <li key={s}>{s}</li>)}</ol></div>
       </div>
     </section>
   );
