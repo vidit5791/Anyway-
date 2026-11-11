@@ -4,7 +4,7 @@ import { ArrowRight, Code2, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { recommendFeatures, type Recommendation } from "@/lib/recommend.functions";
 import { Button } from "@/components/ui/button";
-import { releaseConfig } from "@/lib/release-config";
+import { InstallAppButton } from "@/components/pwa-install";
 
 /* ---------- AI recommender ---------- */
 const examples = [
@@ -23,14 +23,18 @@ export function Recommender() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
-    setLoading(true); setError(""); setRecs([]);
+    setLoading(true);
+    setError("");
+    setRecs([]);
     try {
       const res = await run({ data: { workflow } });
       setRecs(res.recommendations);
       if (res.error) setError(res.error);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -38,13 +42,50 @@ export function Recommender() {
       <span className="mono-label eyebrow">Find your fit</span>
       <h2>Tell us how you work. We’ll point you to the right parts of Gridline.</h2>
       <form className="recommend-card" onSubmit={submit}>
-        <textarea value={workflow} onChange={(e) => setWorkflow(e.target.value)} maxLength={1200} placeholder="Describe your stack, your team and the part of your day you’d hand off…" aria-label="Describe your workflow" />
-        <div className="recommend-examples">{examples.map((x) => <button type="button" key={x} onClick={() => setWorkflow(x)}>{x}</button>)}</div>
-        <div className="recommend-bar"><small>{workflow.length}/1200</small><button className="button button-dark" disabled={loading || workflow.trim().length < 10}>{loading ? "Thinking…" : "Recommend features"} <Sparkles /></button></div>
+        <textarea
+          value={workflow}
+          onChange={(e) => setWorkflow(e.target.value)}
+          maxLength={1200}
+          placeholder="Describe your stack, your team and the part of your day you’d hand off…"
+          aria-label="Describe your workflow"
+        />
+        <div className="recommend-examples">
+          {examples.map((x) => (
+            <button type="button" key={x} onClick={() => setWorkflow(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+        <div className="recommend-bar">
+          <small>{workflow.length}/1200</small>
+          <button className="button button-dark" disabled={loading || workflow.trim().length < 10}>
+            {loading ? "Thinking…" : "Recommend features"} <Sparkles />
+          </button>
+        </div>
       </form>
-      {error && <p className="recommend-error" role="alert">{error}</p>}
-      {loading && <div className="recommend-grid">{[0, 1, 2].map((i) => <div key={i} className="rec-card skeleton" />)}</div>}
-      {recs.length > 0 && <div className="recommend-grid">{recs.map((r, i) => <article className="rec-card" key={r.id} style={{ animationDelay: `${i * 90}ms` }}><small>0{i + 1}</small><h3>{r.name}</h3><p>{r.reason}</p></article>)}</div>}
+      {error && (
+        <p className="recommend-error" role="alert">
+          {error}
+        </p>
+      )}
+      {loading && (
+        <div className="recommend-grid">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rec-card skeleton" />
+          ))}
+        </div>
+      )}
+      {recs.length > 0 && (
+        <div className="recommend-grid">
+          {recs.map((r, i) => (
+            <article className="rec-card" key={r.id} style={{ animationDelay: `${i * 90}ms` }}>
+              <small>0{i + 1}</small>
+              <h3>{r.name}</h3>
+              <p>{r.reason}</p>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -55,29 +96,58 @@ export function AppPreview() {
     <section className="preview-section section wrap" id="preview">
       <span className="mono-label eyebrow">The app</span>
       <h2>An editor, a plan and an agent, side by side.</h2>
-      <Link className="button button-olive" to="/app">Open GridlineEditor <ArrowRight /></Link>
-      <iframe className="workspace-preview" src="/app" title="GridlineEditor interactive workspace" loading="lazy" />
+      <Link className="button button-olive" to="/app">
+        Open GridlineEditor <ArrowRight />
+      </Link>
+      <iframe
+        className="workspace-preview"
+        src="/app"
+        title="GridlineEditor interactive workspace"
+        loading="lazy"
+      />
     </section>
   );
 }
 
 /* ---------- Download guide ---------- */
-const platforms = releaseConfig.platforms;
-type Platform = keyof typeof platforms;
-
-export function DownloadGuide() {
-  const [os, setOs] = useState<Platform>("macOS");
-  useEffect(() => { const ua = navigator.userAgent; if (/Win/.test(ua)) setOs("Windows"); else if (/Linux/.test(ua) && !/Android/.test(ua)) setOs("Linux"); }, []);
-  const p = platforms[os];
+export function DownloadGuide({ page = false }: { page?: boolean } = {}) {
   return (
-    <section className="download-section section wrap" id="download">
-      <span className="mono-label eyebrow">Download guide</span>
-      <h2>Gridline early-access downloads</h2>
-      <div className="os-tabs" role="tablist">{(Object.keys(platforms) as Platform[]).map((k) => <button role="tab" aria-selected={k === os} key={k} onClick={() => setOs(k)}>{k}</button>)}</div>
-      <div className="download-grid" key={os}>
-        <div className="dl-card dl-main"><small>{releaseConfig.status} · {releaseConfig.channel}</small><h3>Gridline {releaseConfig.version} for {os}</h3><code>{p.packages}</code><Button disabled variant="outline">Installer not yet available</Button><p className="placeholder-note">Release version and packages are proposed. Downloads will be enabled after builds are uploaded.</p></div>
-        <div className="dl-card"><small>Proposed system targets</small><ul><li>{p.minimumOS}</li><li>{p.chips}</li><li>RAM targets: 8 GB / 16 GB</li><li>Free disk target: 1 GB + 2 GB</li></ul><p className="placeholder-note">Not verified on real hardware. Minimum and recommended allocations await the revised table.</p></div>
-        <div className="dl-card"><small>Planned setup</small><ol>{p.steps.map((s) => <li key={s}>{s}</li>)}</ol></div>
+    <section
+      className={`download-section section wrap${page ? " download-page" : ""}`}
+      id="download"
+    >
+      <span className="mono-label eyebrow">Windows install</span>
+      {page ? (
+        <h1 className="download-page-title">Install Gridline on Windows</h1>
+      ) : (
+        <h2>Install from Edge</h2>
+      )}
+      <div className="download-grid install-grid">
+        <div className="dl-card dl-main">
+          <small>Microsoft Edge · Browser app</small>
+          <h3>Gridline workspace</h3>
+          <p className="download-copy">
+            Install Gridline from Microsoft Edge as a browser-managed app. It opens directly into
+            the workspace.
+          </p>
+          <InstallAppButton />
+          <p className="placeholder-note">
+            This is a PWA install, not a standalone .exe. AI proposals require a Vercel project with
+            AI Gateway access.
+          </p>
+        </div>
+        <div className="dl-card">
+          <small>What gets installed</small>
+          <h3>Browser-managed app</h3>
+          <ul>
+            <li>A Start menu shortcut that opens the editor.</li>
+            <li>The same online workspace as the browser version.</li>
+            <li>AI proposals need a network connection and Vercel AI Gateway access.</li>
+          </ul>
+          <p className="placeholder-note">
+            This install does not include a native terminal or a standalone Windows .exe.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -85,13 +155,34 @@ export function DownloadGuide() {
 
 /* ---------- FAQ ---------- */
 const faqs = [
-  ["What does Gridline actually do?", "Gridline is a coding agent. It plans, asks clarifying questions, edits across files and shows its work as diffs and test results you can review."],
-  ["Does my code leave my machine?", "Indexing runs locally and nothing leaves your machine unless you turn it on."],
-  ["Which platforms are supported?", "Gridline is available for macOS, Windows and Linux. See the download guide for installer options."],
-  ["Does it work with my existing tools?", "Yes. Gridline works with Git, your terminal, language servers and the keybindings you already use."],
-  ["Can I use it from the terminal only?", "Yes. You can run agents from the command line and pick the results up in the editor later."],
-  ["Do I need an account to download?", "No account is needed to download Gridline."],
-  ["Will changes be applied without my approval?", "No. Every change arrives as a diff you can accept, reject or rework."],
+  [
+    "What does Gridline actually do?",
+    "Gridline is a browser coding workspace. Import source files, request an AI proposal when Vercel AI Gateway is available, review the diff, and export changes.",
+  ],
+  [
+    "Does my code leave my machine?",
+    "Imported files stay in browser-session memory. When you request an AI proposal, the open file and nearby context are sent to Vercel AI Gateway for processing; nothing is written back unless you accept the diff.",
+  ],
+  [
+    "Which platforms are supported?",
+    "On Windows, install Gridline as a browser-managed app from Microsoft Edge. A standalone .exe installer and native desktop builds are not available yet.",
+  ],
+  [
+    "Does it work with my existing tools?",
+    "The browser workspace supports importing and exporting source files. Local terminals and language servers are not part of this version.",
+  ],
+  [
+    "Can I use it from the terminal only?",
+    "No. Gridline is a browser workspace and does not execute terminal commands.",
+  ],
+  [
+    "Do I need an account to install?",
+    "No account is needed to install the browser-managed app. AI proposals require a Vercel project with AI Gateway access.",
+  ],
+  [
+    "Will changes be applied without my approval?",
+    "No. Every change arrives as a diff you can accept, reject or rework.",
+  ],
   ["How do I get help?", "Email hello@substrate.dev — we read every message."],
 ];
 
@@ -100,26 +191,70 @@ export function Faq() {
   return (
     <section className="faq-section section wrap" id="faq">
       <h2>Questions, answered</h2>
-      <div className="faq-list">{faqs.map(([q, a], i) => <div className={open === i ? "faq-item open" : "faq-item"} key={q}><button aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>{q}<span>+</span></button><div className="faq-answer"><p>{a}</p></div></div>)}</div>
+      <div className="faq-list">
+        {faqs.map(([q, a], i) => (
+          <div className={open === i ? "faq-item open" : "faq-item"} key={q}>
+            <button aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
+              {q}
+              <span>+</span>
+            </button>
+            <div className="faq-answer">
+              <p>{a}</p>
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
 /* ---------- Code / Vibecode chooser ---------- */
 export function PathChooser({ open, onClose }: { open: boolean; onClose: () => void }) {
-  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [open, onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="chooser-backdrop" onClick={onClose}>
-      <div className="chooser" role="dialog" aria-modal="true" aria-labelledby="chooser-title" onClick={(e) => e.stopPropagation()}>
-        <button className="chooser-close" aria-label="Close" onClick={onClose}><X /></button>
+      <div
+        className="chooser"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chooser-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button className="chooser-close" aria-label="Close" onClick={onClose}>
+          <X />
+        </button>
         <span className="mono-label">Pick your path</span>
         <h3 id="chooser-title">How do you build?</h3>
         <div className="chooser-grid">
-          <Link to="/app" onClick={onClose} className="path-card"><Code2 /><h4>Code</h4><p>Open your files, edit code and export your changes in GridlineEditor.</p><span>Open the editor <ArrowRight /></span></Link>
-          <Link to="/app" onClick={onClose} className="path-card dark"><Sparkles /><h4>Vibecode</h4><p>Try the theme workflow: answer a question, approve a plan and review the diff. General agents are in development.</p><span>Try the workspace <ArrowRight /></span></Link>
+          <Link to="/app" onClick={onClose} className="path-card">
+            <Code2 />
+            <h4>Code</h4>
+            <p>Open your files, edit code and export your changes in GridlineEditor.</p>
+            <span>
+              Open the editor <ArrowRight />
+            </span>
+          </Link>
+          <Link to="/app" onClick={onClose} className="path-card dark">
+            <Sparkles />
+            <h4>Vibecode</h4>
+            <p>
+              Try the theme workflow: answer a question, approve a plan and review the diff. General
+              agents are in development.
+            </p>
+            <span>
+              Try the workspace <ArrowRight />
+            </span>
+          </Link>
         </div>
-        <a className="chooser-dl" href="#download" onClick={onClose}>Or skip ahead to the download guide</a>
+        <a className="chooser-dl" href="#download" onClick={onClose}>
+          Or skip ahead to the download guide
+        </a>
       </div>
     </div>
   );

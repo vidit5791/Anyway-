@@ -1,63 +1,50 @@
+import { generateText, gateway, Output } from "ai";
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { gridlineFeatures } from "./features";
 
 export type Recommendation = { id: string; name: string; reason: string };
 
+const recommendationSchema = z.object({
+  picks: z.array(z.object({ id: z.string(), reason: z.string().min(1).max(220) })).max(3),
+});
+
 export const recommendFeatures = createServerFn({ method: "POST" })
-  .inputValidator((input: { workflow: string }) => {
-    const workflow = String(input?.workflow ?? "").trim().slice(0, 1200);
-    if (workflow.length < 10) throw new Error("Please describe your workflow in a sentence or two.");
+  .validator((input: unknown) => {
+    const { workflow } = z.object({ workflow: z.string().trim().min(10).max(1200) }).parse(input);
     return { workflow };
   })
   .handler(async ({ data }): Promise<{ recommendations: Recommendation[]; error?: string }> => {
-    const { createOpenAI } = await import("@ai-sdk/openai");
-    const { streamText } = await import("ai");
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return { recommendations: [], error: "The recommender isn't configured yet." };
+    const catalog = gridlineFeatures
+      .map((feature) => `${feature.id}: ${feature.name} — ${feature.text}`)
+      .join("\n");
 
-    const openai = createOpenAI({
-      baseURL: "https://ai.gateway.lovable.dev/v1",
-      apiKey,
-      headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    });
-    const catalog = gridlineFeatures.map((f) => `${f.id}: ${f.name} — ${f.text}`).join("\n");
     try {
-      const result = streamText({
-        model: openai.responses("openai/gpt-6-astra"),
+      const { output } = await generateText({
+        model: gateway("anthropic/claude-sonnet-5.5"),
         maxRetries: 0,
+        output: Output.object({ schema: recommendationSchema }),
         system:
-          "You recommend features of Gridline, a coding agent. Only use features from the catalog. Never invent features, prices or claims. Reply with JSON only: {\"picks\":[{\"id\":\"...\",\"reason\":\"...\"}]} with 3 picks, each reason one short sentence (max 25 words) tied to the user's workflow.\n\nCatalog:\n" + catalog,
+          "Recommend up to three Gridline features from the supplied catalog. Only use catalog IDs and never invent features, prices, or claims. Give each pick one short sentence (25 words maximum) tied to the user's workflow.\n\nCatalog:\n" +
+          catalog,
         prompt: `Workflow: ${data.workflow}`,
-        providerOptions: {
-          openai: {
-            forceReasoning: true,
-            reasoningEffort: "low",
-            reasoningSummary: "auto",
-            store: false,
-            include: ["reasoning.encrypted_content"],
-          },
-        },
       });
-      const text = await result.text;
-      const match = text.match(/\{[\s\S]*\}/);
-      const parsed = match ? (JSON.parse(match[0]) as { picks?: { id: string; reason: string }[] }) : {};
-      const recommendations = (parsed.picks ?? [])
-        .map((p): Recommendation | null => {
-          const f = gridlineFeatures.find((x) => x.id === p.id);
-          return f ? { id: f.id, name: f.name, reason: String(p.reason ?? "").slice(0, 220) } : null;
+
+      const recommendations = (output?.picks ?? [])
+        .map((pick): Recommendation | null => {
+          const feature = gridlineFeatures.find((item) => item.id === pick.id);
+          return feature ? { id: feature.id, name: feature.name, reason: pick.reason } : null;
         })
-        .filter((x): x is Recommendation => x !== null)
+        .filter((item): item is Recommendation => item !== null)
         .slice(0, 3);
-      if (!recommendations.length) return { recommendations, error: "No match found. Try adding more detail." };
-      return { recommendations };
-    } catch (e) {
-      const status = (e as { statusCode?: number }).statusCode;
-      const msg =
-        status === 429 ? "Too many requests right now. Please try again in a minute."
-        : status === 402 ? "AI credits are used up for this workspace."
-        : status === 403 ? "The AI service declined this request."
-        : "Recommendations are unavailable right now.";
-      console.error(e);
-      return { recommendations: [], error: msg };
+
+      return recommendations.length
+        ? { recommendations }
+        : { recommendations, error: "No match found. Try adding more detail." };
+    } catch {
+      return {
+        recommendations: [],
+        error: "Recommendations are unavailable right now. Please try again shortly.",
+      };
     }
   });
