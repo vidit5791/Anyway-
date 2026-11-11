@@ -9,7 +9,7 @@ export function BrandMark({ compact = false, large = false }: BrandMarkProps) {
       aria-hidden="true"
       className={`brand-lockup${large ? " brand-lockup-large" : ""}${compact ? " brand-lockup-compact" : ""}`}
     >
-      <span className="brand-monogram">G</span>
+      <img className="brand-monogram" src="/images/gridline-mark.png" alt="" width={28} height={28} />
       {!compact && <span className="brand-word">Gridline</span>}
     </span>
   );

@@ -2,9 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, Check, GitBranch, Lock, Menu, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import gradientBlueRed from "@/assets/gradient-blue-red.jpg.asset.json";
-import gradientMulticolor from "@/assets/gradient-multicolor.jpg.asset.json";
-import gradientPurpleOrange from "@/assets/gradient-purple-orange.jpg.asset.json";
+const gradientBlueRed = { url: "/images/gradient-blue-red.png" };
+const gradientMulticolor = { url: "/images/gradient-multicolor.png" };
+const gradientPurpleOrange = { url: "/images/gradient-purple-orange.png" };
 import {
   AppPreview,
   DownloadGuide,
