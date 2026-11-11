@@ -6,19 +6,19 @@
   "start_url": "/app?source=installed",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f6ee",
+  "background_color": "#0b0f0d",
   "theme_color": "#245738",
   "icons": [
     {
-      "src": "/gridline-192.svg",
+      "src": "/gridline-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/gridline-512.svg",
+      "src": "/gridline-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],

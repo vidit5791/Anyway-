@@ -6,7 +6,10 @@ import { diffLines } from "diff";
 import {
   ArrowLeft,
   ArrowUp,
+  AtSign,
   Bell,
+  Bot,
+  Settings,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -280,7 +283,7 @@ export function GridlineWorkspace() {
       />
       <header className="ws-top">
         <Link to="/" title="Back to website" aria-label="Gridline home" className="ws-logo">
-          <span aria-hidden="true">G</span>
+          <img src="/images/gridline-mark.png" alt="" width={20} height={20} />
         </Link>
         {Object.entries(menuActions).map(([name, actions]) => (
           <Dropdown.Root key={name}>
@@ -306,8 +309,20 @@ export function GridlineWorkspace() {
         <IconButton label="Toggle sidebar" onClick={() => setSidebar((s) => !s)}>
           <PanelLeft />
         </IconButton>
-        <div className="ws-top-title">{project ? `${project} — Gridline` : "Gridline"}</div>
-        <small>In development</small>
+        <button
+          type="button"
+          className="ws-top-title ws-command"
+          disabled={!project}
+          onClick={() => {
+            setSearch("");
+            setQuickOpen(true);
+          }}
+        >
+          <Search aria-hidden="true" />
+          <span>{project ? project : "Gridline"}</span>
+          {project && <kbd>Ctrl P</kbd>}
+        </button>
+        <small>Preview</small>
         <IconButton label="New agent" onClick={newAgent}>
           <Plus />
         </IconButton>
@@ -321,13 +336,59 @@ export function GridlineWorkspace() {
       {!project ? (
         <main className="ws-welcome">
           <div className="ws-welcome-inner">
-            <div className="ws-wordmark">
-              <span className="ws-logo">
-                <span aria-hidden="true">G</span>
-              </span>
-              <h1>GRIDLINE</h1>
-            </div>
-            <p className="ws-subtitle">GridlineEditor · Browser workspace</p>
+            <img
+              className="ws-welcome-logo"
+              src="/images/gridline-mark.png"
+              alt=""
+              width={56}
+              height={56}
+            />
+            <h1 className="ws-welcome-title">What should we build?</h1>
+            <form
+              className="ws-composer ws-home-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!prompt.trim()) return;
+                enter();
+                setAgent(true);
+                setNotice("Prompt ready in the agent panel. Press Enter to run it.");
+              }}
+            >
+              <textarea
+                aria-label="Describe a task"
+                placeholder="Describe a task, e.g. add a dark theme toggle"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing &&
+                    e.keyCode !== 229
+                  ) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <div className="ws-composer-bottom">
+                <span className="ws-pill">
+                  <FolderOpen aria-hidden="true" /> gridline-demo
+                </span>
+                <span className="ws-pill">
+                  <GitBranch aria-hidden="true" /> main
+                </span>
+                <Button
+                  className="ws-send"
+                  type="submit"
+                  title="Start task"
+                  aria-label="Start task"
+                  disabled={!prompt.trim()}
+                >
+                  <ArrowUp />
+                </Button>
+              </div>
+            </form>
             <div className="ws-start-grid">
               <Button variant="ghost" onClick={() => upload.current?.click()}>
                 <FolderOpen />
@@ -354,10 +415,30 @@ export function GridlineWorkspace() {
               </Button>
             </div>
             <div className="ws-recent">
-              <h2>Sample project</h2>
+              <div className="ws-recent-tabs" role="presentation">
+                <span className="on">Tasks</span>
+                <span>Archive</span>
+              </div>
               <Button variant="ghost" onClick={enter}>
-                gridline-demo <span>Theme toggle · 5 files</span>
+                <span className="ws-task-title">
+                  <span className="ws-task-dot" aria-hidden="true" />
+                  Open the theme toggle sample
+                </span>
+                <span>gridline-demo · 5 files</span>
               </Button>
+              {history.map((h, i) => (
+                <Button
+                  key={i}
+                  variant="ghost"
+                  onClick={() => {
+                    enter();
+                    setPrompt(h);
+                  }}
+                >
+                  <span className="ws-task-title">{h.slice(0, 60)}</span>
+                  <span>gridline-demo</span>
+                </Button>
+              ))}
             </div>
             <Link className="ws-welcome-bottom" to="/">
               Back to Gridline <ArrowLeft className="inline" />
@@ -366,31 +447,59 @@ export function GridlineWorkspace() {
         </main>
       ) : (
         <main className="ws-ide">
+          <nav className="ws-activities" aria-label="Activity bar">
+            {[
+              ["files", Files, "Explorer"],
+              ["search", Search, "Search"],
+              ["changes", GitBranch, "Source control"],
+            ].map(([name, Icon, label]) => {
+              const key = String(name);
+              const Symbol = Icon as typeof Files;
+              return (
+                <Button
+                  key={key}
+                  variant="ghost"
+                  size="icon"
+                  className={`ws-icon ${sidebar && view === key ? "ws-active" : ""}`}
+                  title={String(label)}
+                  aria-label={String(label)}
+                  aria-pressed={sidebar && view === key}
+                  onClick={() => {
+                    if (sidebar && view === key) setSidebar(false);
+                    else {
+                      setView(key);
+                      setSidebar(true);
+                    }
+                  }}
+                >
+                  <Symbol />
+                </Button>
+              );
+            })}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`ws-icon ${agent ? "ws-active" : ""}`}
+              title="Agent"
+              aria-label="Toggle agent panel"
+              aria-pressed={agent}
+              onClick={() => setAgent((a) => !a)}
+            >
+              <Bot />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ws-icon ws-rail-bottom"
+              title="Settings"
+              aria-label="Settings"
+              onClick={() => setNotice("Settings are in development.")}
+            >
+              <Settings />
+            </Button>
+          </nav>
           {sidebar && (
             <aside className="ws-sidebar">
-              <div className="ws-activities">
-                {[
-                  ["files", Files],
-                  ["search", Search],
-                  ["changes", GitBranch],
-                ].map(([name, Icon]) => {
-                  const key = String(name);
-                  const Symbol = Icon as typeof Files;
-                  return (
-                    <Button
-                      key={key}
-                      variant="ghost"
-                      size="icon"
-                      className={`ws-icon ${view === key ? "ws-active" : ""}`}
-                      title={key}
-                      aria-label={key}
-                      onClick={() => setView(key)}
-                    >
-                      <Symbol />
-                    </Button>
-                  );
-                })}
-              </div>
               <div className="ws-files">
                 <div className="ws-heading">
                   <ChevronDown />
@@ -578,9 +687,13 @@ export function GridlineWorkspace() {
               </>
             ) : (
               <div className="ws-empty">
-                <span className="ws-empty-mark" aria-hidden="true">
-                  G
-                </span>
+                <img
+                  className="ws-empty-mark"
+                  src="/images/gridline-mark.png"
+                  alt=""
+                  width={96}
+                  height={96}
+                />
                 <div className="ws-empty-actions">
                   <Button variant="ghost" onClick={newAgent}>
                     New Agent <kbd>Ctrl Shift L</kbd>
@@ -642,8 +755,10 @@ export function GridlineWorkspace() {
           {agent && (
             <aside className="ws-agent">
               <header className="ws-agent-header">
-                <MessageSquare />
-                <span>{request ? request.slice(0, 24) : "New Agent"}</span>
+                <span className="ws-agent-tab">
+                  <MessageSquare aria-hidden="true" />
+                  <span>{request ? request.slice(0, 28) : "New Chat"}</span>
+                </span>
                 <IconButton label="Reset agent" onClick={newAgent}>
                   <Plus />
                 </IconButton>
@@ -755,9 +870,29 @@ export function GridlineWorkspace() {
                   submit();
                 }}
               >
+                <div className="ws-context">
+                  <button
+                    type="button"
+                    className="ws-chip ws-chip-icon"
+                    title="Add context"
+                    aria-label="Add context file"
+                    onClick={() => {
+                      setSearch("");
+                      setQuickOpen(true);
+                    }}
+                  >
+                    <AtSign aria-hidden="true" />
+                  </button>
+                  {current && (
+                    <span className="ws-chip">
+                      <FileCode2 aria-hidden="true" />
+                      {current.name}
+                    </span>
+                  )}
+                </div>
                 <textarea
                   aria-label="Agent request"
-                  placeholder="Describe a change to the open file"
+                  placeholder="Plan, search, build anything"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   onKeyDown={(e) => {
@@ -773,16 +908,18 @@ export function GridlineWorkspace() {
                   }}
                 />
                 <div className="ws-composer-bottom">
-                  <InfinityIcon />
-                  <select
-                    aria-label="Agent mode"
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as "Agent" | "Plan")}
-                  >
-                    <option>Agent</option>
-                    <option>Plan</option>
-                  </select>
-                  <span>Review before apply</span>
+                  <label className="ws-pill ws-mode">
+                    <InfinityIcon aria-hidden="true" />
+                    <select
+                      aria-label="Agent mode"
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value as "Agent" | "Plan")}
+                    >
+                      <option>Agent</option>
+                      <option>Plan</option>
+                    </select>
+                  </label>
+                  <span className="ws-model">Auto</span>
                   <Button
                     className="ws-send"
                     type="submit"
