@@ -40,7 +40,7 @@ export function Recommender() {
   return (
     <section className="recommend-section section wrap" id="recommend">
       <span className="mono-label eyebrow">Find your fit</span>
-      <h2>Tell us how you work. We’ll point you to the right parts of Gridline.</h2>
+      <h2>Tell us how you work. We’ll point you to the right parts of Anyway.</h2>
       <form className="recommend-card" onSubmit={submit}>
         <textarea
           value={workflow}
@@ -97,14 +97,40 @@ export function AppPreview() {
       <span className="mono-label eyebrow">The app</span>
       <h2>An editor, a plan and an agent, side by side.</h2>
       <Link className="button button-olive" to="/app">
-        Open GridlineEditor <ArrowRight />
+        Open AnywayEditor <ArrowRight />
       </Link>
       <iframe
         className="workspace-preview"
         src="/app"
-        title="GridlineEditor interactive workspace"
+        title="AnywayEditor interactive workspace"
         loading="lazy"
       />
+    </section>
+  );
+}
+
+/* ---------- Gradient callout ---------- */
+export function GradientCallout({
+  label,
+  title,
+  text,
+}: {
+  label: string;
+  title: string;
+  text: string;
+}) {
+  return (
+    <section className="gradient-callout">
+      <span className="mono-label">{label}</span>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      <div className="page-actions">
+        <Button asChild size="lg">
+          <Link to="/app">
+            Open AnywayEditor <ArrowRight />
+          </Link>
+        </Button>
+      </div>
     </section>
   );
 }
@@ -118,16 +144,16 @@ export function DownloadGuide({ page = false }: { page?: boolean } = {}) {
     >
       <span className="mono-label eyebrow">Windows install</span>
       {page ? (
-        <h1 className="download-page-title">Install Gridline on Windows</h1>
+        <h1 className="download-page-title">Install Anyway on Windows</h1>
       ) : (
         <h2>Install from Edge</h2>
       )}
       <div className="download-grid install-grid">
         <div className="dl-card dl-main">
           <small>Microsoft Edge · Browser app</small>
-          <h3>Gridline workspace</h3>
+          <h3>Anyway workspace</h3>
           <p className="download-copy">
-            Install Gridline from Microsoft Edge as a browser-managed app. It opens directly into
+            Install Anyway from Microsoft Edge as a browser-managed app. It opens directly into
             the workspace.
           </p>
           <InstallAppButton />
@@ -156,8 +182,8 @@ export function DownloadGuide({ page = false }: { page?: boolean } = {}) {
 /* ---------- FAQ ---------- */
 const faqs = [
   [
-    "What does Gridline actually do?",
-    "Gridline is a browser coding workspace. Import source files, request an AI proposal when Vercel AI Gateway is available, review the diff, and export changes.",
+    "What does Anyway actually do?",
+    "Anyway is a browser coding workspace. Import source files, request an AI proposal when Vercel AI Gateway is available, review the diff, and export changes.",
   ],
   [
     "Does my code leave my machine?",
@@ -165,7 +191,7 @@ const faqs = [
   ],
   [
     "Which platforms are supported?",
-    "On Windows, install Gridline as a browser-managed app from Microsoft Edge. A standalone .exe installer and native desktop builds are not available yet.",
+    "On Windows, install Anyway as a browser-managed app from Microsoft Edge. A standalone .exe installer and native desktop builds are not available yet.",
   ],
   [
     "Does it work with my existing tools?",
@@ -173,7 +199,7 @@ const faqs = [
   ],
   [
     "Can I use it from the terminal only?",
-    "No. Gridline is a browser workspace and does not execute terminal commands.",
+    "No. Anyway is a browser workspace and does not execute terminal commands.",
   ],
   [
     "Do I need an account to install?",
@@ -182,6 +208,26 @@ const faqs = [
   [
     "Will changes be applied without my approval?",
     "No. Every change arrives as a diff you can accept, reject or rework.",
+  ],
+  [
+    "Where are my files stored?",
+    "Imported files live in this browser session only. You can hold up to eight files of 12,000 characters each, with 32,000 characters of total context. Nothing is uploaded to a project store, so export anything you want to keep before closing or refreshing the tab.",
+  ],
+  [
+    "What is sent when I request a proposal?",
+    "Your request, the open file and the imported files — capped at 32,000 characters — are sent through your Vercel project’s AI Gateway to the model. The response is a proposal you review locally; nothing is written back unless you accept the diff.",
+  ],
+  [
+    "Does Anyway run my code or tests?",
+    "No. This preview never executes shell commands, installs packages or runs tests. Proposals are text you inspect first, and the interface never claims a build or test result that did not happen.",
+  ],
+  [
+    "Which model powers proposals?",
+    "Proposals use gpt-5.3-codex through Vercel AI Gateway. Model access comes from your own gateway credentials, so you control the account and usage.",
+  ],
+  [
+    "Can I use Anyway offline?",
+    "The app shell can be opened offline to show a recovery notice, but AI proposals need a network connection and AI Gateway access. Editing and exporting your session files does not require the model.",
   ],
   ["How do I get help?", "Email hello@substrate.dev — we read every message."],
 ];
@@ -235,7 +281,7 @@ export function PathChooser({ open, onClose }: { open: boolean; onClose: () => v
           <Link to="/app" onClick={onClose} className="path-card">
             <Code2 />
             <h4>Code</h4>
-            <p>Open your files, edit code and export your changes in GridlineEditor.</p>
+            <p>Open your files, edit code and export your changes in AnywayEditor.</p>
             <span>
               Open the editor <ArrowRight />
             </span>

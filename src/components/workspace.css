@@ -5,14 +5,14 @@
   --ws-hover: #262626;
   --ws-ink: #e6e6e6;
   --ws-muted: #8b8b8b;
-  --ws-green: #6fdba0;
-  --ws-green-soft: color-mix(in oklab, #6fdba0 16%, transparent);
+  --ws-accent: #efefec;
+  --ws-accent-soft: color-mix(in oklab, #efefec 14%, transparent);
   --ws-added: color-mix(in oklab, #3fb97a 18%, transparent);
   --ws-deleted: color-mix(in oklab, #e5534b 18%, transparent);
   --background: var(--ws-surface);
   --foreground: var(--ws-ink);
-  --primary: #3fb97a;
-  --primary-foreground: #08120c;
+  --primary: #efefec;
+  --primary-foreground: #121210;
   --muted: #232323;
   --muted-foreground: var(--ws-muted);
   --border: #2a2a2a;
@@ -21,7 +21,7 @@
   --secondary: #262626;
   --secondary-foreground: var(--ws-ink);
   --input: var(--border);
-  --ring: var(--ws-green);
+  --ring: var(--ws-accent);
   color-scheme: dark;
   height: 100dvh;
   display: grid;
@@ -73,7 +73,7 @@
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  box-shadow: 0 0 12px -3px color-mix(in oklab, var(--ws-green) 70%, transparent);
+  box-shadow: 0 0 12px -3px color-mix(in oklab, var(--ws-accent) 70%, transparent);
 }
 .ws-top-title {
   margin: auto;
@@ -135,8 +135,8 @@
 }
 .ws-top small {
   white-space: nowrap;
-  color: var(--ws-green);
-  background: var(--ws-green-soft);
+  color: var(--ws-accent);
+  background: var(--ws-accent-soft);
   border-radius: 999px;
   padding: 1px 8px;
   font-size: 10px;
@@ -170,7 +170,7 @@
   padding: clamp(40px, 12vh, 120px) 24px 40px;
   overflow: auto;
   background:
-    radial-gradient(60% 50% at 50% 0%, color-mix(in oklab, var(--ws-green) 9%, transparent), transparent 70%),
+    radial-gradient(60% 50% at 50% 0%, color-mix(in oklab, var(--ws-accent) 9%, transparent), transparent 70%),
     var(--ws-surface);
 }
 .ws-welcome-inner {
@@ -183,7 +183,7 @@
   width: 56px;
   height: 56px;
   border-radius: 14px;
-  box-shadow: 0 0 40px -8px color-mix(in oklab, var(--ws-green) 70%, transparent);
+  box-shadow: 0 0 40px -8px color-mix(in oklab, var(--ws-accent) 70%, transparent);
 }
 .ws-welcome-title {
   margin: 20px 0 24px;
@@ -244,9 +244,9 @@
   background: var(--ws-hover);
 }
 .ws-start-grid .ws-dark {
-  background: var(--ws-green-soft);
-  border-color: color-mix(in oklab, var(--ws-green) 30%, transparent);
-  color: var(--ws-green);
+  background: var(--ws-accent-soft);
+  border-color: color-mix(in oklab, var(--ws-accent) 30%, transparent);
+  color: var(--ws-accent);
 }
 .ws-recent {
   width: 100%;
@@ -291,8 +291,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ws-green);
-  box-shadow: 0 0 8px var(--ws-green);
+  background: var(--ws-accent);
+  box-shadow: 0 0 8px var(--ws-accent);
   flex: none;
 }
 .ws-recent button > span:last-child {
@@ -338,8 +338,8 @@
   height: 18px;
 }
 .ws-activities .ws-active {
-  color: var(--ws-green);
-  background: var(--ws-green-soft);
+  color: var(--ws-accent);
+  background: var(--ws-accent-soft);
 }
 .ws-rail-bottom {
   margin-top: auto;
@@ -383,12 +383,12 @@
   background: var(--ws-hover);
 }
 .ws-file.ws-active {
-  background: color-mix(in oklab, var(--ws-green) 12%, var(--ws-sidebar));
+  background: color-mix(in oklab, var(--ws-accent) 12%, var(--ws-sidebar));
   color: var(--ws-ink);
-  box-shadow: inset 1px 0 var(--ws-green);
+  box-shadow: inset 1px 0 var(--ws-accent);
 }
 .ws-file svg {
-  color: var(--ws-green);
+  color: var(--ws-accent);
   width: 13px;
 }
 .ws-folder {
@@ -426,7 +426,7 @@
 }
 .ws-input:focus {
   outline: none;
-  border-color: var(--ws-green);
+  border-color: var(--ws-accent);
 }
 .ws-note {
   padding: 12px;
@@ -460,7 +460,7 @@
 .ws-tab.on {
   background: var(--ws-surface);
   color: var(--ws-ink);
-  box-shadow: inset 0 1px var(--ws-green);
+  box-shadow: inset 0 1px var(--ws-accent);
 }
 .ws-tab > button {
   height: 34px;
@@ -526,14 +526,14 @@
   outline: none;
   background: var(--ws-surface);
   color: #d4d4d4;
-  caret-color: var(--ws-green);
+  caret-color: var(--ws-accent);
   font: 12.5px/21px "Geist Mono", monospace;
   padding: 4px 14px 10px 0;
   white-space: pre;
   tab-size: 2;
 }
 .ws-code-input::selection {
-  background: color-mix(in oklab, var(--ws-green) 25%, transparent);
+  background: color-mix(in oklab, var(--ws-accent) 25%, transparent);
   color: inherit;
 }
 .ws-empty {
@@ -573,7 +573,7 @@
 }
 .ws-review-bar span {
   margin-right: auto;
-  color: var(--ws-green);
+  color: var(--ws-accent);
 }
 .ws-review-bar button {
   height: 24px;
@@ -636,7 +636,7 @@
   color: #c8c8c8;
 }
 .ws-terminal form {
-  color: var(--ws-green);
+  color: var(--ws-accent);
 }
 .ws-terminal input {
   background: none;
@@ -719,7 +719,7 @@
   color: var(--ws-ink);
 }
 .ws-agent-intro button:hover {
-  border-color: color-mix(in oklab, var(--ws-green) 40%, transparent);
+  border-color: color-mix(in oklab, var(--ws-accent) 40%, transparent);
 }
 .ws-user-message {
   max-width: 100%;
@@ -745,7 +745,7 @@
   height: 12px;
   border-radius: 50%;
   border: 2px solid var(--border);
-  border-top-color: var(--ws-green);
+  border-top-color: var(--ws-accent);
   animation: ws-spin 0.8s linear infinite;
 }
 @keyframes ws-spin {
@@ -780,13 +780,13 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--ws-green-soft);
-  color: var(--ws-green);
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent);
   font-size: 10px;
 }
 .ws-plan svg {
   flex: none;
-  color: var(--ws-green);
+  color: var(--ws-accent);
 }
 .ws-plan textarea {
   width: 100%;
@@ -818,7 +818,7 @@
 }
 .ws-composer:focus-within {
   border-color: #3d3d3d;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ws-green) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ws-accent) 18%, transparent);
 }
 .ws-context {
   display: flex;
@@ -875,7 +875,7 @@
   color: var(--ws-ink);
 }
 .ws-mode svg {
-  color: var(--ws-green);
+  color: var(--ws-accent);
 }
 .ws-mode select {
   border: 0;
@@ -988,7 +988,7 @@
   outline: none;
 }
 .ws-dialog input:focus {
-  border-color: var(--ws-green);
+  border-color: var(--ws-accent);
 }
 .ws-dialog button {
   width: 100%;
@@ -997,7 +997,7 @@
   color: #c8c8c8;
 }
 .ws-dialog button svg {
-  color: var(--ws-green);
+  color: var(--ws-accent);
 }
 @media (max-width: 1050px) {
   .ws-sidebar {

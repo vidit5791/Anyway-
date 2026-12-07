@@ -1,0 +1,213 @@
+import fs from "node:fs/promises";
+import fsSync from "node:fs";
+import path from "node:path";
+import { dialog } from "electron";
+
+const IGNORED = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "dist-ssr",
+  "build",
+  "release",
+  "release-build",
+  "out",
+  ".output",
+  ".wrangler",
+  ".tanstack",
+  ".next",
+  ".turbo",
+  ".cache",
+  "coverage",
+  ".venv",
+  "__pycache__",
+]);
+
+const MAX_READ = 2 * 1024 * 1024;
+const MAX_SEARCH_FILE = 300 * 1024;
+
+let activeRoot = null;
+let watcher = null;
+let changeHandler = null;
+
+export function setChangeHandler(fn) {
+  changeHandler = fn;
+}
+
+export function getRoot() {
+  return activeRoot;
+}
+
+function assertInside(target) {
+  if (!activeRoot) throw new Error("Open a folder first.");
+  const resolved = path.resolve(target);
+  const rel = path.relative(activeRoot, resolved);
+  if (rel.startsWith("..") || path.isAbsolute(rel))
+    throw new Error("That path is outside the open project.");
+  return resolved;
+}
+
+function startWatch() {
+  watcher?.close();
+  watcher = null;
+  try {
+    let timer = null;
+    watcher = fsSync.watch(activeRoot, { recursive: true }, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => changeHandler?.(), 350);
+    });
+  } catch {
+    watcher = null;
+  }
+}
+
+export function stopWatch() {
+  watcher?.close();
+  watcher = null;
+}
+
+export async function chooseFolder(win) {
+  const result = await dialog.showOpenDialog(win, {
+    title: "Open folder",
+    properties: ["openDirectory"],
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  return openFolderAt(result.filePaths[0]);
+}
+
+export async function openFolderAt(dir) {
+  const root = path.resolve(dir);
+  const stat = await fs.stat(root);
+  if (!stat.isDirectory()) throw new Error("That is not a folder.");
+  activeRoot = root;
+  startWatch();
+  return { root, name: path.basename(root) };
+}
+
+export async function listDir(dir) {
+  const target = assertInside(dir);
+  const entries = await fs.readdir(target, { withFileTypes: true });
+  return entries
+    .filter((entry) => !IGNORED.has(entry.name) && !entry.name.startsWith(".DS_Store"))
+    .map((entry) => ({
+      name: entry.name,
+      path: path.join(target, entry.name),
+      type: entry.isDirectory() ? "dir" : "file",
+    }))
+    .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+}
+
+export async function listAll() {
+  const files = [];
+  async function walk(dir, depth) {
+    if (depth > 10 || files.length >= 4000) return;
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (IGNORED.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full, depth + 1);
+      else if (entry.isFile()) files.push(path.relative(activeRoot, full).split(path.sep).join("/"));
+      if (files.length >= 4000) return;
+    }
+  }
+  await walk(activeRoot, 0);
+  return files;
+}
+
+export async function readFile(filePath) {
+  const target = assertInside(filePath);
+  const stat = await fs.stat(target);
+  if (!stat.isFile()) throw new Error("That is not a file.");
+  if (stat.size > MAX_READ) throw new Error("File is larger than 2 MB and cannot be opened.");
+  const buffer = await fs.readFile(target);
+  if (buffer.includes(0)) throw new Error("Binary files cannot be opened in the editor.");
+  return { content: buffer.toString("utf8"), mtimeMs: stat.mtimeMs };
+}
+
+export async function writeFile(filePath, content) {
+  const target = assertInside(filePath);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, String(content), "utf8");
+  return { mtimeMs: Date.now() };
+}
+
+export async function createEntry(parent, name, type) {
+  const clean = String(name ?? "").trim();
+  if (!clean || clean.includes("/") || clean.includes("\\") || clean === "." || clean === "..")
+    throw new Error("Enter a valid name without slashes.");
+  const target = assertInside(path.join(parent, clean));
+  if (fsSync.existsSync(target)) throw new Error("An entry with that name already exists.");
+  if (type === "dir") await fs.mkdir(target);
+  else await fs.writeFile(target, "", "utf8");
+  return { path: target, type };
+}
+
+export async function saveAs(win, suggestedName, content) {
+  const result = await dialog.showSaveDialog(win, {
+    title: "Save file",
+    defaultPath: suggestedName,
+  });
+  if (result.canceled || !result.filePath) return null;
+  await fs.writeFile(result.filePath, String(content), "utf8");
+  return result.filePath;
+}
+
+export async function search(query) {
+  const needle = String(query ?? "").trim().toLowerCase();
+  if (needle.length < 2) return [];
+  const results = [];
+  let visited = 0;
+  async function walk(dir, depth) {
+    if (depth > 10 || results.length >= 150 || visited > 8000) return;
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (IGNORED.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full, depth + 1);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      visited++;
+      let stat;
+      try {
+        stat = await fs.stat(full);
+      } catch {
+        continue;
+      }
+      if (stat.size > MAX_SEARCH_FILE) continue;
+      let text;
+      try {
+        const buffer = await fs.readFile(full);
+        if (buffer.includes(0)) continue;
+        text = buffer.toString("utf8");
+      } catch {
+        continue;
+      }
+      const lines = text.split("\n");
+      for (let i = 0; i < lines.length && results.length < 150; i++) {
+        if (lines[i].toLowerCase().includes(needle)) {
+          results.push({
+            path: full,
+            relative: path.relative(activeRoot, full).split(path.sep).join("/"),
+            line: i + 1,
+            text: lines[i].trim().slice(0, 160),
+          });
+        }
+      }
+      if (results.length >= 150) return;
+    }
+  }
+  await walk(activeRoot, 0);
+  return results;
+}

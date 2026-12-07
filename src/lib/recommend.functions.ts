@@ -1,7 +1,7 @@
 import { generateText, gateway, Output } from "ai";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { gridlineFeatures } from "./features";
+import { anywayFeatures } from "./features";
 
 export type Recommendation = { id: string; name: string; reason: string };
 
@@ -15,7 +15,7 @@ export const recommendFeatures = createServerFn({ method: "POST" })
     return { workflow };
   })
   .handler(async ({ data }): Promise<{ recommendations: Recommendation[]; error?: string }> => {
-    const catalog = gridlineFeatures
+    const catalog = anywayFeatures
       .map((feature) => `${feature.id}: ${feature.name} — ${feature.text}`)
       .join("\n");
 
@@ -25,14 +25,14 @@ export const recommendFeatures = createServerFn({ method: "POST" })
         maxRetries: 0,
         output: Output.object({ schema: recommendationSchema }),
         system:
-          "Recommend up to three Gridline features from the supplied catalog. Only use catalog IDs and never invent features, prices, or claims. Give each pick one short sentence (25 words maximum) tied to the user's workflow.\n\nCatalog:\n" +
+          "Recommend up to three Anyway features from the supplied catalog. Only use catalog IDs and never invent features, prices, or claims. Give each pick one short sentence (25 words maximum) tied to the user's workflow.\n\nCatalog:\n" +
           catalog,
         prompt: `Workflow: ${data.workflow}`,
       });
 
       const recommendations = (output?.picks ?? [])
         .map((pick): Recommendation | null => {
-          const feature = gridlineFeatures.find((item) => item.id === pick.id);
+          const feature = anywayFeatures.find((item) => item.id === pick.id);
           return feature ? { id: feature.id, name: feature.name, reason: pick.reason } : null;
         })
         .filter((item): item is Recommendation => item !== null)

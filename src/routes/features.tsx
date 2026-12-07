@@ -13,6 +13,6 @@ function FeaturesRoute() {
 }
 
 export const Route = createFileRoute("/features")({
-  head: () => pageHead("Features", "See what Gridline's browser workspace can do today."),
+  head: () => pageHead("Features", "See what Anyway's browser workspace can do today."),
   component: FeaturesRoute,
 });

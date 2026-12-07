@@ -57,7 +57,7 @@ function IconButton({
     </Button>
   );
 }
-export function GridlineWorkspace() {
+export function AnywayWorkspace() {
   const [project, setProject] = useState("");
   const [files, setFiles] = useState<WorkspaceFile[]>(sampleFiles);
   const [tabs, setTabs] = useState<string[]>([]);
@@ -95,7 +95,7 @@ export function GridlineWorkspace() {
     setQuickOpen(false);
   }
   function enter() {
-    setProject("gridline-demo");
+    setProject("anyway-demo");
     setTabs(["index.html"]);
     setActive("index.html");
   }
@@ -246,8 +246,8 @@ export function GridlineWorkspace() {
     Terminal: [{ label: "Open browser console", action: () => setTerminal(true) }],
     Help: [
       {
-        label: "About Gridline",
-        action: () => setNotice("Gridline · made by Substrate · browser workspace in development"),
+        label: "About Anyway",
+        action: () => setNotice("Anyway · made by Substrate · browser workspace in development"),
       },
     ],
   };
@@ -282,8 +282,8 @@ export function GridlineWorkspace() {
         }}
       />
       <header className="ws-top">
-        <Link to="/" title="Back to website" aria-label="Gridline home" className="ws-logo">
-          <img src="/images/gridline-mark.png" alt="" width={20} height={20} />
+        <Link to="/" title="Back to website" aria-label="Anyway home" className="ws-logo">
+          <img src="/images/anyway-mark.png" alt="" width={20} height={20} />
         </Link>
         {Object.entries(menuActions).map(([name, actions]) => (
           <Dropdown.Root key={name}>
@@ -319,7 +319,7 @@ export function GridlineWorkspace() {
           }}
         >
           <Search aria-hidden="true" />
-          <span>{project ? project : "Gridline"}</span>
+          <span>{project ? project : "Anyway"}</span>
           {project && <kbd>Ctrl P</kbd>}
         </button>
         <small>Preview</small>
@@ -338,7 +338,7 @@ export function GridlineWorkspace() {
           <div className="ws-welcome-inner">
             <img
               className="ws-welcome-logo"
-              src="/images/gridline-mark.png"
+              src="/images/anyway-mark.png"
               alt=""
               width={56}
               height={56}
@@ -373,7 +373,7 @@ export function GridlineWorkspace() {
               />
               <div className="ws-composer-bottom">
                 <span className="ws-pill">
-                  <FolderOpen aria-hidden="true" /> gridline-demo
+                  <FolderOpen aria-hidden="true" /> anyway-demo
                 </span>
                 <span className="ws-pill">
                   <GitBranch aria-hidden="true" /> main
@@ -424,7 +424,7 @@ export function GridlineWorkspace() {
                   <span className="ws-task-dot" aria-hidden="true" />
                   Open the theme toggle sample
                 </span>
-                <span>gridline-demo · 5 files</span>
+                <span>anyway-demo · 5 files</span>
               </Button>
               {history.map((h, i) => (
                 <Button
@@ -436,12 +436,12 @@ export function GridlineWorkspace() {
                   }}
                 >
                   <span className="ws-task-title">{h.slice(0, 60)}</span>
-                  <span>gridline-demo</span>
+                  <span>anyway-demo</span>
                 </Button>
               ))}
             </div>
             <Link className="ws-welcome-bottom" to="/">
-              Back to Gridline <ArrowLeft className="inline" />
+              Back to Anyway <ArrowLeft className="inline" />
             </Link>
           </div>
         </main>
@@ -689,7 +689,7 @@ export function GridlineWorkspace() {
               <div className="ws-empty">
                 <img
                   className="ws-empty-mark"
-                  src="/images/gridline-mark.png"
+                  src="/images/anyway-mark.png"
                   alt=""
                   width={96}
                   height={96}
@@ -938,14 +938,14 @@ export function GridlineWorkspace() {
       <footer className="ws-status">
         <div>
           <GitBranch />
-          {project ? "main" : "Gridline"}
+          {project ? "main" : "Anyway"}
           <span>{project}</span>
           <span>{changed.length} modified</span>
         </div>
         <div className="ws-status-right">
           <span>Browser session only</span>
           <span>UTF-8</span>
-          <span>Gridline Tab · In development</span>
+          <span>Anyway Tab · In development</span>
           <Bell />
         </div>
       </footer>

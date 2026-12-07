@@ -1,0 +1,1164 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createTwoFilesPatch } from "diff";
+import {
+  api,
+  baseName,
+  errorMessage,
+  languageOf,
+  type AppInfo,
+  type Entry,
+  type GitStatus,
+  type ModelCatalog,
+  type ModelInfo,
+  type Proposal,
+  type SearchResult,
+  type Settings,
+} from "./bridge";
+import { ChatView } from "./components/ChatView";
+import { CodeEditor } from "./components/CodeEditor";
+import { DiffView } from "./components/DiffView";
+import { NewEntryDialog } from "./components/NewEntryDialog";
+import { QuickOpen } from "./components/QuickOpen";
+import { SettingsPage } from "./components/SettingsPage";
+import { Sidebar, type SidebarView } from "./components/Sidebar";
+import { StatusBar } from "./components/StatusBar";
+import { Tabs } from "./components/Tabs";
+import { TerminalPanel } from "./components/TerminalPanel";
+import { TitleBar, type Menu } from "./components/TitleBar";
+import type { Tab } from "./types";
+import { ChevronRight, FileText, FolderOpen } from "lucide-react";
+
+type Folder = { root: string; name: string };
+type AgentPhase = "idle" | "thinking" | "review" | "done";
+type DiffState = { kind: "proposal" | "git"; title: string; patch: string; filePath: string };
+type Surface = "chat" | "editor";
+
+export default function App() {
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [catalog, setCatalog] = useState<ModelCatalog | null>(null);
+  const [root, setRoot] = useState<Folder | null>(null);
+  const [dirs, setDirs] = useState<Record<string, Entry[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [surface, setSurface] = useState<Surface>("chat");
+  const [view, setView] = useState<SidebarView>("files");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalOutput, setTerminalOutput] = useState("");
+  const [terminalRunning, setTerminalRunning] = useState(false);
+  const [git, setGit] = useState<GitStatus | null>(null);
+  const [commitMessage, setCommitMessage] = useState("");
+  const [committing, setCommitting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [diffState, setDiffState] = useState<DiffState | null>(null);
+  const [agentMode, setAgentMode] = useState<"Agent" | "Plan">("Agent");
+  const [agentRequest, setAgentRequest] = useState("");
+  const [agentPhase, setAgentPhase] = useState<AgentPhase>("idle");
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [agentPlan, setAgentPlan] = useState<string[] | null>(null);
+  const [agentSummary, setAgentSummary] = useState<string | null>(null);
+  const [agentResult, setAgentResult] = useState<string | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
+  const [lastRequest, setLastRequest] = useState<string | null>(null);
+  const [cursor, setCursor] = useState({ line: 1, column: 1 });
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [allFiles, setAllFiles] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newEntry, setNewEntry] = useState<"file" | "dir" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [maximized, setMaximized] = useState(false);
+
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const activeRef = useRef(activePath);
+  activeRef.current = activePath;
+  const rootRef = useRef(root);
+  rootRef.current = root;
+  const dirsRef = useRef(dirs);
+  dirsRef.current = dirs;
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const catalogRef = useRef(catalog);
+  catalogRef.current = catalog;
+
+  const active = tabs.find((tab) => tab.path === activePath) ?? null;
+
+  const selectedModel: ModelInfo | null = useMemo(() => {
+    if (!settings) return null;
+    const stored = catalog?.models.find((model) => model.id === settings.model);
+    if (stored) return stored;
+    return {
+      id: settings.model,
+      name: settings.model.split("/").pop() ?? settings.model,
+      provider: settings.provider,
+      free: settings.provider !== "gateway",
+    };
+  }, [catalog, settings]);
+
+  const providerReady = useMemo(() => {
+    if (!settings || !selectedModel) return false;
+    if (selectedModel.provider === "ollama") return true;
+    if (selectedModel.provider === "openrouter") return settings.openrouterKeySet;
+    return settings.apiKeySet;
+  }, [settings, selectedModel]);
+
+  const providerNote = useMemo(() => {
+    if (!selectedModel) return null;
+    if (selectedModel.provider === "openrouter") return "Add an OpenRouter key to use free hosted models.";
+    if (selectedModel.provider === "gateway") return "Add a Vercel AI Gateway key to use this model.";
+    return null;
+  }, [selectedModel]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    const theme = settings?.theme ?? "light";
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const resolved = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      document.documentElement.dataset.theme = resolved;
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [settings?.theme]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--editor-font-size", `${settings?.fontSize ?? 13}px`);
+  }, [settings?.fontSize]);
+
+  const refreshModels = useCallback(async () => {
+    try {
+      setCatalog(await api.ai.models());
+    } catch {
+      /* ollama detection is best-effort */
+    }
+  }, []);
+
+  const refreshGit = useCallback(async () => {
+    try {
+      setGit(await api.git.status());
+    } catch {
+      setGit(null);
+    }
+  }, []);
+
+  const loadDir = useCallback(async (dir: string) => {
+    const entries = await api.fs.list(dir);
+    setDirs((prev) => ({ ...prev, [dir]: entries }));
+  }, []);
+
+  const resetAgent = useCallback(() => {
+    setProposal(null);
+    setAgentPhase("idle");
+    setAgentPlan(null);
+    setAgentSummary(null);
+    setAgentResult(null);
+    setAgentError(null);
+    setLastRequest(null);
+  }, []);
+
+  const newChat = useCallback(() => {
+    resetAgent();
+    setAgentRequest("");
+    setDiffState(null);
+    setSurface("chat");
+    setView("files");
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer-input")?.focus());
+  }, [resetAgent]);
+
+  const adoptFolder = useCallback(
+    async (folder: Folder) => {
+      setRoot(folder);
+      setDirs({});
+      setExpanded(new Set([folder.root]));
+      setTabs([]);
+      setActivePath(null);
+      setDiffState(null);
+      resetAgent();
+      setAgentRequest("");
+      setSurface("chat");
+      setView("files");
+      setCommitMessage("");
+      setSearchQuery("");
+      setSearchResults([]);
+      setTerminalOutput("");
+      try {
+        await loadDir(folder.root);
+      } catch (error) {
+        setNotice(errorMessage(error));
+      }
+      void refreshGit();
+      try {
+        setSettings(await api.settings.get());
+      } catch {
+        /* settings are optional */
+      }
+    },
+    [loadDir, refreshGit, resetAgent],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [appInfo, stored, models] = await Promise.all([
+          api.app.info(),
+          api.settings.get(),
+          api.ai.models().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setInfo(appInfo);
+        setSettings(stored);
+        setCatalog(models);
+        setAgentMode(stored.defaultMode);
+        setMaximized(await api.window.isMaximized());
+        if (stored.autoOpenFolder && stored.lastFolder) {
+          try {
+            const opened = await api.dialog.openFolderAt(stored.lastFolder);
+            if (!cancelled) await adoptFolder(opened);
+          } catch {
+            /* the previous folder may have moved */
+          }
+        }
+      } catch (error) {
+        if (!cancelled) setNotice(errorMessage(error));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [adoptFolder]);
+
+  useEffect(() => {
+    return api.window.onMaximized(setMaximized);
+  }, []);
+
+  useEffect(() => {
+    return api.fs.onChanged(() => {
+      void (async () => {
+        const targets = new Set([...Object.keys(dirsRef.current), ...expandedRef.current]);
+        if (rootRef.current) targets.add(rootRef.current.root);
+        for (const dir of targets) {
+          try {
+            const entries = await api.fs.list(dir);
+            setDirs((prev) => ({ ...prev, [dir]: entries }));
+          } catch {
+            /* directory may be gone */
+          }
+        }
+        void refreshGit();
+        for (const tab of tabsRef.current) {
+          if (tab.content !== tab.saved) continue;
+          try {
+            const file = await api.fs.read(tab.path);
+            if (file.content !== tab.saved) {
+              setTabs((prev) =>
+                prev.map((item) =>
+                  item.path === tab.path && item.content === item.saved
+                    ? { ...item, content: file.content, saved: file.content, mtimeMs: file.mtimeMs }
+                    : item,
+                ),
+              );
+            }
+          } catch {
+            /* file may be gone */
+          }
+        }
+      })();
+    });
+  }, [refreshGit]);
+
+  useEffect(() => {
+    const offData = api.terminal.onData((data) => {
+      setTerminalOutput((prev) => (prev + data.text).slice(-400_000));
+      setTerminalOpen(true);
+    });
+    const offExit = api.terminal.onExit(() => setTerminalRunning(false));
+    return () => {
+      offData();
+      offExit();
+    };
+  }, []);
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2 || !root) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const results = await api.fs.search(query);
+        if (!cancelled) setSearchResults(results);
+      } catch {
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, root]);
+
+  const chooseFolder = useCallback(async () => {
+    try {
+      const folder = await api.dialog.openFolder();
+      if (folder) await adoptFolder(folder);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, [adoptFolder]);
+
+  const openRecentFolder = useCallback(
+    async (dir: string) => {
+      try {
+        await adoptFolder(await api.dialog.openFolderAt(dir));
+      } catch (error) {
+        setNotice(errorMessage(error));
+      }
+    },
+    [adoptFolder],
+  );
+
+  const toggleDir = useCallback(
+    (dir: string) => {
+      const isOpen = expandedRef.current.has(dir);
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        if (next.has(dir)) next.delete(dir);
+        else next.add(dir);
+        return next;
+      });
+      if (!isOpen && !dirsRef.current[dir]) {
+        void loadDir(dir).catch((error) => setNotice(errorMessage(error)));
+      }
+    },
+    [loadDir],
+  );
+
+  const refreshExplorer = useCallback(async () => {
+    if (!rootRef.current) return;
+    const targets = new Set([...Object.keys(dirsRef.current), ...expandedRef.current, rootRef.current.root]);
+    for (const dir of targets) {
+      try {
+        await loadDir(dir);
+      } catch {
+        /* ignore vanished folders */
+      }
+    }
+  }, [loadDir]);
+
+  const openFile = useCallback(
+    async (filePath: string) => {
+      setDiffState(null);
+      setSurface("editor");
+      if (proposal && proposal.fileName !== filePath) {
+        resetAgent();
+      }
+      if (tabsRef.current.some((tab) => tab.path === filePath)) {
+        setActivePath(filePath);
+        return;
+      }
+      try {
+        const file = await api.fs.read(filePath);
+        setTabs((prev) =>
+          prev.some((tab) => tab.path === filePath)
+            ? prev
+            : [...prev, { path: filePath, content: file.content, saved: file.content, mtimeMs: file.mtimeMs }],
+        );
+        setActivePath(filePath);
+        setCursor({ line: 1, column: 1 });
+      } catch (error) {
+        setNotice(errorMessage(error));
+      }
+    },
+    [proposal, resetAgent],
+  );
+
+  const closeTab = useCallback((filePath: string) => {
+    const current = tabsRef.current;
+    const index = current.findIndex((tab) => tab.path === filePath);
+    if (index < 0) return;
+    const next = current.filter((tab) => tab.path !== filePath);
+    setTabs(next);
+    if (activeRef.current === filePath) {
+      const fallback = next[Math.max(0, index - 1)];
+      setActivePath(fallback ? fallback.path : null);
+    }
+  }, []);
+
+  const saveActive = useCallback(async () => {
+    const tab = tabsRef.current.find((item) => item.path === activeRef.current);
+    if (!tab) return;
+    if (tab.content === tab.saved) {
+      setNotice("No unsaved changes.");
+      return;
+    }
+    const content = tab.content;
+    try {
+      const result = await api.fs.write(tab.path, content);
+      setTabs((prev) =>
+        prev.map((item) => (item.path === tab.path ? { ...item, saved: content, mtimeMs: result.mtimeMs } : item)),
+      );
+      setNotice(`Saved ${baseName(tab.path)}`);
+      void refreshGit();
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, [refreshGit]);
+
+  const saveAsActive = useCallback(async () => {
+    const tab = tabsRef.current.find((item) => item.path === activeRef.current);
+    if (!tab) return;
+    try {
+      const savedPath = await api.dialog.saveAs(baseName(tab.path), tab.content);
+      if (savedPath) setNotice(`Saved a copy to ${savedPath}`);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, []);
+
+  const createEntry = useCallback(
+    async (name: string) => {
+      if (!rootRef.current) throw new Error("Open a folder first.");
+      const created = await api.fs.create(rootRef.current.root, name, newEntry ?? "file");
+      await loadDir(rootRef.current.root);
+      setExpanded((prev) => new Set(prev).add(rootRef.current!.root));
+      if (created.type === "file") await openFile(created.path);
+    },
+    [loadDir, newEntry, openFile],
+  );
+
+  const openGitDiff = useCallback(async (filePath: string, staged: boolean) => {
+    try {
+      const result = await api.git.diff(filePath, staged);
+      setSurface("editor");
+      setDiffState({
+        kind: "git",
+        title: `${baseName(filePath)} (${staged ? "Staged" : "Working Tree"})`,
+        patch: result.diff,
+        filePath,
+      });
+      if (result.error) setNotice(result.error);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, []);
+
+  const stageAll = useCallback(async () => {
+    try {
+      await api.git.stage();
+      await refreshGit();
+      setNotice("Staged all changes.");
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, [refreshGit]);
+
+  const commit = useCallback(async () => {
+    const message = commitMessage.trim();
+    if (!message) return;
+    setCommitting(true);
+    try {
+      const result = await api.git.commit(message);
+      setCommitMessage("");
+      await refreshGit();
+      setNotice(result.output.split("\n")[0] || "Committed.");
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setCommitting(false);
+    }
+  }, [commitMessage, refreshGit]);
+
+  const runCommand = useCallback(async (command: string) => {
+    setTerminalRunning(true);
+    setTerminalOpen(true);
+    setTerminalOutput((prev) => `${prev}$ ${command}\n`);
+    try {
+      await api.terminal.run(command);
+    } catch (error) {
+      setTerminalRunning(false);
+      setTerminalOutput((prev) => `${prev}${errorMessage(error)}\n`);
+    }
+  }, []);
+
+  const stopCommand = useCallback(async () => {
+    try {
+      await api.terminal.stop();
+    } catch {
+      /* already stopped */
+    }
+    setTerminalRunning(false);
+  }, []);
+
+  const openQuickOpen = useCallback(async () => {
+    if (!rootRef.current) {
+      setNotice("Open a folder first.");
+      return;
+    }
+    try {
+      const relativeFiles = await api.fs.listAll();
+      const base = rootRef.current.root;
+      setAllFiles(relativeFiles.map((rel) => `${base}\\${rel.replace(/\//g, "\\")}`));
+      setQuickOpen(true);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, []);
+
+  const selectModel = useCallback(async (model: ModelInfo) => {
+    try {
+      const next = await api.settings.setPreference({ provider: model.provider, model: model.id });
+      setSettings(next);
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, []);
+
+  const submitAgent = useCallback(async () => {
+    const tab = tabsRef.current.find((item) => item.path === activeRef.current);
+    if (!tab) {
+      setAgentError("Open a file before asking the agent.");
+      return;
+    }
+    const model = catalogRef.current?.models.find((item) => item.id === settingsRef.current?.model);
+    const provider = model?.provider ?? settingsRef.current?.provider ?? "ollama";
+    const modelId = model?.id ?? settingsRef.current?.model ?? "qwen2.5-coder:7b";
+    const stored = settingsRef.current;
+    const ready = provider === "ollama" || (provider === "openrouter" ? stored?.openrouterKeySet : stored?.apiKeySet);
+    if (!ready) {
+      setAgentError(
+        provider === "openrouter"
+          ? "Add an OpenRouter key in Settings, or switch to a free local Ollama model."
+          : "Add a Vercel AI Gateway key in Settings, or switch to a free local Ollama model.",
+      );
+      return;
+    }
+    if (agentRequest.trim().length < 8) {
+      setAgentError("Describe the change in at least 8 characters.");
+      return;
+    }
+
+    const budget = 32_000;
+    const primaryContent = tab.content.slice(0, 12_000);
+    const files = [{ name: tab.path, content: primaryContent }];
+    let spent = primaryContent.length;
+    for (const other of tabsRef.current.filter((item) => item.path !== tab.path)) {
+      if (files.length >= 6) break;
+      const room = Math.min(4_000, budget - spent);
+      if (room < 200) break;
+      const content = other.content.slice(0, room);
+      files.push({ name: other.path, content });
+      spent += content.length;
+    }
+
+    const request = agentRequest.trim();
+    setLastRequest(request);
+    setAgentPhase("thinking");
+    setAgentError(null);
+    setAgentResult(null);
+    setProposal(null);
+    setAgentPlan(null);
+    setAgentSummary(null);
+    setDiffState(null);
+
+    try {
+      const result = await api.ai.propose({
+        request,
+        mode: agentMode,
+        activeFile: tab.path,
+        files,
+        provider,
+        model: modelId,
+      });
+      if (agentMode === "Plan") {
+        setAgentPlan(result.plan);
+        setAgentSummary(result.summary);
+        setAgentPhase("done");
+      } else {
+        setProposal(result);
+        setAgentPlan(result.plan);
+        setAgentSummary(result.summary);
+        setAgentPhase("review");
+        setDiffState({
+          kind: "proposal",
+          title: `${baseName(result.fileName)} (Proposed)`,
+          patch: createTwoFilesPatch(result.fileName, result.fileName, tab.content, result.content, "current", "proposed", {
+            context: 3,
+          }),
+          filePath: result.fileName,
+        });
+      }
+      setAgentRequest("");
+    } catch (error) {
+      setAgentError(errorMessage(error));
+      setAgentPhase("idle");
+    }
+  }, [agentMode, agentRequest]);
+
+  const acceptProposal = useCallback(async () => {
+    if (!proposal) return;
+    try {
+      const result = await api.fs.write(proposal.fileName, proposal.content);
+      setTabs((prev) => {
+        if (prev.some((tab) => tab.path === proposal.fileName)) {
+          return prev.map((tab) =>
+            tab.path === proposal.fileName
+              ? { ...tab, content: proposal.content, saved: proposal.content, mtimeMs: result.mtimeMs }
+              : tab,
+          );
+        }
+        return [
+          ...prev,
+          { path: proposal.fileName, content: proposal.content, saved: proposal.content, mtimeMs: result.mtimeMs },
+        ];
+      });
+      setActivePath(proposal.fileName);
+      setDiffState(null);
+      setAgentPlan(null);
+      setAgentSummary(null);
+      setProposal(null);
+      setAgentPhase("done");
+      setSurface("editor");
+      setAgentResult(`Applied to ${baseName(proposal.fileName)}. Review the editor and commit when ready.`);
+      void refreshGit();
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }, [proposal, refreshGit]);
+
+  const discardProposal = useCallback(() => {
+    setProposal(null);
+    setDiffState(null);
+    setAgentPlan(null);
+    setAgentSummary(null);
+    setAgentPhase("done");
+    setAgentResult("Proposal discarded. The file on disk is unchanged.");
+  }, []);
+
+  const openProposalDiff = useCallback(() => {
+    if (!proposal) return;
+    const tab = tabsRef.current.find((item) => item.path === proposal.fileName);
+    const before = tab ? tab.content : proposal.content;
+    setSurface("editor");
+    setDiffState({
+      kind: "proposal",
+      title: `${baseName(proposal.fileName)} (Proposed)`,
+      patch: createTwoFilesPatch(proposal.fileName, proposal.fileName, before, proposal.content, "current", "proposed", {
+        context: 3,
+      }),
+      filePath: proposal.fileName,
+    });
+  }, [proposal]);
+
+  const handleEditorChange = useCallback((value: string) => {
+    setTabs((prev) => prev.map((tab) => (tab.path === activeRef.current ? { ...tab, content: value } : tab)));
+  }, []);
+
+  const contextNames = useMemo(
+    () => (active ? [active, ...tabs.filter((tab) => tab.path !== active.path)].slice(0, 6).map((tab) => tab.path) : []),
+    [active, tabs],
+  );
+
+  const settingsChanged = useCallback((next: Settings) => {
+    setSettings(next);
+  }, []);
+
+  const selectAllInEditor = useCallback(() => {
+    const content = document.querySelector<HTMLElement>(".editor-host .cm-content");
+    content?.focus();
+    document.execCommand("selectAll");
+  }, []);
+
+  const menus: Menu[] = [
+    {
+      label: "File",
+      items: [
+        { label: "New Chat", shortcut: "Ctrl+N", onSelect: newChat },
+        { label: "Open Folder…", shortcut: "Ctrl+O", onSelect: () => void chooseFolder() },
+        {
+          label: "Reopen Last Folder",
+          disabled: !settings?.lastFolder,
+          onSelect: () => settings?.lastFolder && void openRecentFolder(settings.lastFolder),
+        },
+        { label: "", separator: true },
+        { label: "New File…", disabled: !root, onSelect: () => setNewEntry("file") },
+        { label: "New Folder…", disabled: !root, onSelect: () => setNewEntry("dir") },
+        { label: "", separator: true },
+        { label: "Save", shortcut: "Ctrl+S", disabled: !active, onSelect: () => void saveActive() },
+        { label: "Save As…", disabled: !active, onSelect: () => void saveAsActive() },
+        { label: "Close Editor", shortcut: "Ctrl+W", disabled: !active, onSelect: () => active && closeTab(active.path) },
+        { label: "", separator: true },
+        { label: "Settings…", shortcut: "Ctrl+,", onSelect: () => setSettingsOpen(true) },
+        { label: "Exit", onSelect: () => void api.window.close() },
+      ],
+    },
+    {
+      label: "Edit",
+      items: [
+        { label: "Save", shortcut: "Ctrl+S", disabled: !active, onSelect: () => void saveActive() },
+        { label: "Find in Files", shortcut: "Ctrl+Shift+F", onSelect: () => setView("search") },
+        { label: "", separator: true },
+        { label: "Settings…", shortcut: "Ctrl+,", onSelect: () => setSettingsOpen(true) },
+      ],
+    },
+    {
+      label: "Selection",
+      items: [{ label: "Select All in Editor", disabled: !active, onSelect: selectAllInEditor }],
+    },
+    {
+      label: "View",
+      items: [
+        { label: "New Chat", shortcut: "Ctrl+N", onSelect: newChat },
+        { label: "Toggle Sidebar", shortcut: "Ctrl+B", onSelect: () => setSidebarCollapsed((prev) => !prev) },
+        { label: "Toggle Terminal", shortcut: "Ctrl+J", onSelect: () => setTerminalOpen((prev) => !prev) },
+        { label: "", separator: true },
+        { label: "Settings…", shortcut: "Ctrl+,", onSelect: () => setSettingsOpen(true) },
+        { label: "Reload Window", onSelect: () => window.location.reload() },
+      ],
+    },
+    {
+      label: "Go",
+      items: [
+        { label: "Go to File…", shortcut: "Ctrl+P", disabled: !root, onSelect: () => void openQuickOpen() },
+        { label: "Agent Chat", onSelect: () => setSurface("chat") },
+        { label: "Explorer", shortcut: "Ctrl+Shift+E", onSelect: () => { setView("files"); setSidebarCollapsed(false); } },
+        { label: "Search", shortcut: "Ctrl+Shift+F", onSelect: () => { setView("search"); setSidebarCollapsed(false); } },
+        { label: "Source Control", shortcut: "Ctrl+Shift+G", onSelect: () => { setView("git"); setSidebarCollapsed(false); } },
+      ],
+    },
+    {
+      label: "Run",
+      items: [
+        {
+          label: "Run Command…",
+          shortcut: "Ctrl+J",
+          disabled: !root,
+          onSelect: () => {
+            setTerminalOpen(true);
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".terminal-input-row input")?.focus());
+          },
+        },
+        {
+          label: "Run Build (npm run build)",
+          disabled: !root || terminalRunning,
+          onSelect: () => {
+            setSurface("editor");
+            void runCommand("npm run build");
+          },
+        },
+        { label: "Stop Running Command", disabled: !terminalRunning, onSelect: () => void stopCommand() },
+      ],
+    },
+    {
+      label: "Terminal",
+      items: [
+        {
+          label: "New Terminal",
+          shortcut: "Ctrl+J",
+          disabled: !root,
+          onSelect: () => {
+            setTerminalOpen(true);
+            requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".terminal-input-row input")?.focus());
+          },
+        },
+        { label: "Stop Running Command", disabled: !terminalRunning, onSelect: () => void stopCommand() },
+        { label: "Clear Terminal", onSelect: () => setTerminalOutput("") },
+        { label: "Close Panel", disabled: !terminalOpen, onSelect: () => setTerminalOpen(false) },
+      ],
+    },
+    {
+      label: "Help",
+      items: [
+        { label: "Settings…", onSelect: () => setSettingsOpen(true) },
+        {
+          label: "About Anyway",
+          onSelect: () => setNotice(`Anyway ${info?.version ?? ""} · Electron desktop preview`),
+        },
+      ],
+    },
+  ];
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      const target = event.target;
+      const inTextInput =
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      const key = event.key.toLowerCase();
+
+      if (key === "n" && !event.shiftKey) {
+        event.preventDefault();
+        newChat();
+        return;
+      }
+      if (key === "s" && !event.shiftKey) {
+        event.preventDefault();
+        void saveActive();
+        return;
+      }
+      if (key === "o" && !event.shiftKey) {
+        event.preventDefault();
+        void chooseFolder();
+        return;
+      }
+      if (key === "p" && !event.shiftKey) {
+        event.preventDefault();
+        void openQuickOpen();
+        return;
+      }
+      if (key === "j" && !event.shiftKey) {
+        event.preventDefault();
+        setTerminalOpen((prev) => !prev);
+        return;
+      }
+      if (key === "b" && !event.shiftKey) {
+        event.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
+        return;
+      }
+      if (key === "w" && !event.shiftKey) {
+        if (activeRef.current) {
+          event.preventDefault();
+          closeTab(activeRef.current);
+        }
+        return;
+      }
+      if (key === ",") {
+        event.preventDefault();
+        setSettingsOpen((prev) => !prev);
+        return;
+      }
+      if (key === "i" && !event.shiftKey && !inTextInput) {
+        event.preventDefault();
+        setSettingsOpen(false);
+        setSurface("chat");
+        requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer-input")?.focus());
+        return;
+      }
+      if (event.shiftKey && key === "e") {
+        event.preventDefault();
+        setView("files");
+        setSidebarCollapsed(false);
+        return;
+      }
+      if (event.shiftKey && key === "f") {
+        event.preventDefault();
+        setView("search");
+        setSidebarCollapsed(false);
+        return;
+      }
+      if (event.shiftKey && key === "g") {
+        event.preventDefault();
+        setView("git");
+        setSidebarCollapsed(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const diffActions =
+    diffState?.kind === "proposal" ? (
+      <>
+        <button type="button" className="primary-button" onClick={() => void acceptProposal()}>
+          Accept
+        </button>
+        <button type="button" className="ghost-button danger" onClick={discardProposal}>
+          Discard
+        </button>
+        <button type="button" className="ghost-button" onClick={() => setDiffState(null)}>
+          Close
+        </button>
+      </>
+    ) : diffState ? (
+      <>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={() => {
+            void api.git
+              .stage([diffState.filePath])
+              .then(() => refreshGit())
+              .then(() => setNotice(`Staged ${baseName(diffState.filePath)}`))
+              .catch((error) => setNotice(errorMessage(error)));
+          }}
+        >
+          Stage file
+        </button>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={() => {
+            setDiffState(null);
+            void openFile(diffState.filePath);
+          }}
+        >
+          Open file
+        </button>
+        <button type="button" className="ghost-button" onClick={() => setDiffState(null)}>
+          Close
+        </button>
+      </>
+    ) : null;
+
+  const breadcrumbParts = useMemo(() => {
+    if (!active || !root) return [];
+    const relative = active.path.startsWith(root.root)
+      ? active.path.slice(root.root.length).replace(/^[\\/]/, "")
+      : baseName(active.path);
+    return relative.split(/[\\/]/).filter(Boolean);
+  }, [active, root]);
+
+  if (settingsOpen && settings) {
+    return (
+      <div className="app">
+        <TitleBar
+          title={`• ${root?.name ?? "Anyway"}`}
+          maximized={maximized}
+          menus={menus}
+          onMinimize={() => void api.window.minimize()}
+          onToggleMaximize={() => void api.window.toggleMaximize()}
+          onClose={() => void api.window.close()}
+        />
+        <div className="settings-shell">
+          <SettingsPage
+            settings={settings}
+            catalog={catalog}
+            onClose={() => setSettingsOpen(false)}
+            onChange={settingsChanged}
+            onRefreshModels={refreshModels}
+            onError={setNotice}
+          />
+        </div>
+        {notice ? (
+          <div className="toast" role="status">
+            {notice}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      <TitleBar
+        title={`• ${root?.name ?? "Anyway"}`}
+        maximized={maximized}
+        menus={menus}
+        onMinimize={() => void api.window.minimize()}
+        onToggleMaximize={() => void api.window.toggleMaximize()}
+        onClose={() => void api.window.close()}
+      />
+
+      <div className="workbench-row">
+        {sidebarCollapsed ? (
+          <button
+            type="button"
+            className="sidebar-restore"
+            title="Show sidebar (Ctrl+B)"
+            onClick={() => setSidebarCollapsed(false)}
+          >
+            <ChevronRight size={15} />
+          </button>
+        ) : (
+          <Sidebar
+            view={view}
+            chatActive={surface === "chat"}
+            rootName={root?.name ?? null}
+            rootPath={root?.root ?? null}
+            dirs={dirs}
+            expanded={expanded}
+            activePath={activePath}
+            modelName={selectedModel?.name ?? null}
+            onToggleSidebar={() => setSidebarCollapsed(true)}
+            onOpenFolder={() => void chooseFolder()}
+            onNewChat={newChat}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onAutomations={() => setNotice("Automations are in development.")}
+            onView={(next) => {
+              setView(next);
+              if (next === "search" || next === "git") setSidebarCollapsed(false);
+            }}
+            onToggleDir={toggleDir}
+            onOpenFile={(path) => void openFile(path)}
+            onNewEntry={(type) => setNewEntry(type)}
+            onRefresh={() => void refreshExplorer()}
+            onCollapseAll={() => setExpanded(new Set())}
+            searchQuery={searchQuery}
+            onSearchQuery={setSearchQuery}
+            searchResults={searchResults}
+            searching={searching}
+            onClearSearch={() => {
+              setSearchQuery("");
+              setSearchResults([]);
+            }}
+            git={git}
+            commitMessage={commitMessage}
+            onCommitMessage={setCommitMessage}
+            onCommit={() => void commit()}
+            committing={committing}
+            onOpenGitDiff={(path, staged) => void openGitDiff(path, staged)}
+            onStageAll={() => void stageAll()}
+            onRefreshGit={() => void refreshGit()}
+          />
+        )}
+
+        <div className="main-column">
+          {surface === "chat" ? (
+            <ChatView
+              rootName={root?.name ?? null}
+              hasEditor={tabs.length > 0}
+              mode={agentMode}
+              onMode={setAgentMode}
+              request={agentRequest}
+              onRequest={setAgentRequest}
+              phase={agentPhase}
+              plan={agentPlan}
+              summary={agentSummary}
+              fileLabel={proposal ? baseName(proposal.fileName) : null}
+              resultText={agentResult}
+              errorText={agentError}
+              contextFiles={contextNames}
+              activeFile={activePath}
+              lastRequest={lastRequest}
+              models={catalog?.models ?? []}
+              selectedModel={selectedModel}
+              ready={providerReady}
+              providerNote={providerNote}
+              onSelectModel={(model) => void selectModel(model)}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+              onOpenFolder={() => void chooseFolder()}
+              onOpenEditor={() => setSurface("editor")}
+              onSubmit={() => void submitAgent()}
+              onOpenDiff={openProposalDiff}
+              onAccept={() => void acceptProposal()}
+              onDiscard={discardProposal}
+            />
+          ) : (
+            <>
+              <Tabs
+                tabs={tabs}
+                activePath={activePath}
+                onSelect={(path) => {
+                  setDiffState(null);
+                  setActivePath(path);
+                }}
+                onClose={closeTab}
+              />
+              {active ? (
+                <div className="breadcrumbs" title={active.path}>
+                  <FolderOpen size={12} />
+                  <span>{root?.name ?? "workspace"}</span>
+                  {breadcrumbParts.map((part, index) => (
+                    <span className="breadcrumb-part" key={`${part}-${index}`}>
+                      <ChevronRight size={11} />
+                      {index === breadcrumbParts.length - 1 ? <FileText size={11} className="tone-blue" /> : null}
+                      {part}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <div className="editor-area">
+                {diffState ? (
+                  <DiffView title={diffState.title} patch={diffState.patch} actions={diffActions} />
+                ) : active ? (
+                  <CodeEditor
+                    key={active.path}
+                    filePath={active.path}
+                    value={active.content}
+                    onChange={handleEditorChange}
+                    onCursor={(line, column) => setCursor({ line, column })}
+                  />
+                ) : (
+                  <div className="editor-empty">
+                    <img src="./icon.png" alt="" draggable={false} />
+                    <h2>Open a file to start editing</h2>
+                    <p>Choose a file in the sidebar, or jump with Ctrl+P. Chat with the agent using Ctrl+N.</p>
+                    <button type="button" className="ghost-button" onClick={() => setSurface("chat")}>
+                      Back to chat
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {terminalOpen ? (
+            <TerminalPanel
+              output={terminalOutput}
+              running={terminalRunning}
+              folderName={root?.name ?? null}
+              onRun={(command) => void runCommand(command)}
+              onStop={() => void stopCommand()}
+              onClear={() => setTerminalOutput("")}
+              onClose={() => setTerminalOpen(false)}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <StatusBar
+        isRepo={!!git?.isRepo}
+        branch={git?.branch ?? ""}
+        line={cursor.line}
+        column={cursor.column}
+        language={active ? languageOf(active.path) : "Plain Text"}
+        running={terminalRunning}
+        modelName={selectedModel?.name ?? null}
+        providerReady={providerReady}
+        version={info?.version ?? null}
+        onOpenGit={() => {
+          setView("git");
+          setSidebarCollapsed(false);
+        }}
+        onOpenChat={() => setSurface("chat")}
+        onToggleTerminal={() => setTerminalOpen((prev) => !prev)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <QuickOpen
+        open={quickOpen}
+        files={allFiles}
+        root={root?.root ?? null}
+        onSelect={(path) => void openFile(path)}
+        onClose={() => setQuickOpen(false)}
+      />
+      <NewEntryDialog
+        open={newEntry !== null}
+        type={newEntry ?? "file"}
+        onClose={() => setNewEntry(null)}
+        onCreate={createEntry}
+      />
+      {notice ? (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      ) : null}
+    </div>
+  );
+}

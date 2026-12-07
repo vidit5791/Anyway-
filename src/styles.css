@@ -22,18 +22,18 @@
 
 :root {
   --background: oklch(0.977 0.008 90);
-  --foreground: oklch(0.22 0.015 160);
-  --primary: oklch(0.39 0.09 150);
+  --foreground: oklch(0.22 0.008 90);
+  --primary: oklch(0.3 0.008 90);
   --primary-foreground: oklch(0.98 0.008 90);
   --muted: oklch(0.942 0.012 90);
-  --muted-foreground: oklch(0.46 0.02 160);
+  --muted-foreground: oklch(0.46 0.012 90);
   --border: oklch(0.89 0.015 90);
   --card: oklch(0.994 0.004 90);
-  --accent: oklch(0.78 0.12 112);
-  --secondary: oklch(0.94 0.018 115);
-  --olive: oklch(0.36 0.08 148);
+  --accent: oklch(0.8 0.11 72);
+  --secondary: oklch(0.94 0.012 90);
+  --olive: oklch(0.22 0.006 90);
   --cream: oklch(0.93 0.02 95);
-  --ink: oklch(0.16 0.015 160);
+  --ink: oklch(0.16 0.008 90);
   --hairline: oklch(0.89 0.015 90);
   --soft: oklch(0.955 0.016 93);
   --radius: 1rem;
@@ -54,9 +54,11 @@ body {
   letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
-a {
-  color: inherit;
-  text-decoration: none;
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 button {
   font: inherit;
@@ -131,42 +133,34 @@ p {
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
   text-decoration: none;
 }
+.brand-wordmark {
+  display: block;
+  width: auto;
+  height: 28px;
+}
 .brand-monogram {
-  display: grid;
-  place-items: center;
+  display: block;
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: 8px;
   object-fit: cover;
-  box-shadow: 0 4px 14px -6px oklch(0.55 0.14 155 / 0.6);
-}
-.brand-word {
-  letter-spacing: -0.04em;
+  box-shadow: 0 4px 14px -6px oklch(0.2 0.01 90 / 0.55);
 }
 .brand-lockup-compact .brand-monogram {
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  font-size: 12px;
 }
 .brand-lockup-large {
-  gap: 14px;
+  display: block;
 }
-.brand-lockup-large .brand-monogram {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  font-size: 32px;
-}
-.brand-lockup-large .brand-word {
-  font-size: clamp(32px, 5vw, 56px);
+.brand-lockup-large .brand-wordmark {
+  height: auto;
+  width: clamp(200px, 24vw, 300px);
 }
 .workspace .brand-lockup {
   color: var(--ws-ink);
@@ -514,6 +508,16 @@ p {
   margin-bottom: 32px;
   font-size: 20px;
 }
+.band-label {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: color-mix(in oklab, var(--background) 55%, transparent);
+  font:
+    11px "Geist Mono",
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .builder-band div {
   display: flex;
   flex-wrap: wrap;
@@ -531,6 +535,13 @@ p {
   text-align: center;
   font-size: clamp(38px, 5.2vw, 64px);
   line-height: 1.04;
+}
+.section-note {
+  max-width: 58ch;
+  margin: 22px auto 0;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: 15px;
 }
 .process-row {
   display: grid;
@@ -570,15 +581,7 @@ p {
   display: grid;
   align-items: center;
   background-size: cover;
-}
-.process-visual.sun {
-  background-image: var(--grad-sun, linear-gradient(135deg, var(--accent), var(--cream)));
-}
-.process-visual.violet {
-  background: linear-gradient(135deg, oklch(0.78 0.08 315), oklch(0.68 0.12 53));
-}
-.process-visual.blue {
-  background: linear-gradient(135deg, oklch(0.7 0.08 244), oklch(0.74 0.09 26));
+  background-position: center;
 }
 .mock-card {
   padding: 22px;
@@ -614,26 +617,15 @@ p {
   background: oklch(0.4 0.09 260);
   animation: pulse 1.2s infinite;
 }
-.memory-section,
-.closing-section,
-.feature-card.green {
-  background-color: var(--olive);
-  background-image:
-    radial-gradient(
-      60% 50% at 20% 8%,
-      color-mix(in oklab, var(--accent) 42%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      55% 45% at 92% 36%,
-      color-mix(in oklab, var(--cream) 16%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(180deg, color-mix(in oklab, var(--olive) 88%, var(--background)), var(--olive));
-  color: var(--background);
-}
 .memory-section {
   padding: clamp(90px, 12vw, 160px) 0;
+  background-color: var(--olive);
+  background-image:
+    linear-gradient(180deg, rgb(12 12 10 / 0.52), rgb(12 12 10 / 0.74)),
+    url("/images/gradient-ember.webp");
+  background-size: cover;
+  background-position: center;
+  color: var(--background);
 }
 .memory-inner {
   width: min(1340px, calc(100% - 96px));
@@ -730,14 +722,12 @@ p {
   align-self: end;
   aspect-ratio: 1;
   background-size: cover;
+  background-position: center;
   display: grid;
   place-items: center;
-  color: var(--ink);
-  font-size: 54px;
-}
-.principle-art.green {
-  background: var(--olive);
   color: var(--background);
+  font-size: 54px;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
 }
 .features-section {
   text-align: center;
@@ -753,12 +743,22 @@ p {
   text-align: left;
 }
 .feature-card {
+  position: relative;
+  isolation: isolate;
   min-height: 340px;
   padding: 32px;
   border-radius: 24px;
   background-size: cover;
   background-position: center;
   color: var(--background);
+}
+.feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgb(10 10 9 / 0.18) 15%, rgb(10 10 9 / 0.72));
 }
 .feature-card.wide {
   grid-column: span 2;
@@ -801,11 +801,145 @@ p {
 .context-chips span:hover {
   transform: translateY(-8px) scale(1.1);
 }
+/* Inside Anyway — gradient info band */
+.inside-section {
+  margin: 0 20px;
+  padding: clamp(70px, 9vw, 120px) 24px;
+  border-radius: 32px;
+  background-color: var(--olive);
+  background-image:
+    linear-gradient(180deg, rgb(9 10 16 / 0.56), rgb(9 10 16 / 0.8)),
+    url("/images/gradient-cobalt.webp");
+  background-size: cover;
+  background-position: center;
+  color: var(--background);
+}
+.inside-section > .wrap {
+  padding: 0;
+}
+.inside-section .mono-label {
+  color: color-mix(in oklab, var(--background) 66%, transparent);
+}
+.inside-section h2 {
+  max-width: 20ch;
+  margin: 18px 0 44px;
+  font-size: clamp(34px, 4.6vw, 56px);
+  line-height: 1.05;
+}
+.inside-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.inside-grid article {
+  padding: 26px 24px;
+  border: 1px solid color-mix(in oklab, var(--background) 18%, transparent);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--ink) 42%, transparent);
+  backdrop-filter: blur(6px);
+}
+.inside-grid small {
+  color: color-mix(in oklab, var(--background) 55%, transparent);
+  font:
+    12px "Geist Mono",
+    monospace;
+}
+.inside-grid h3 {
+  margin: 14px 0 10px;
+  font-size: 21px;
+  line-height: 1.15;
+}
+.inside-grid p {
+  color: color-mix(in oklab, var(--background) 74%, transparent);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.inside-specs {
+  margin-top: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.inside-specs span {
+  padding: 7px 16px;
+  border: 1px solid color-mix(in oklab, var(--background) 30%, transparent);
+  border-radius: 999px;
+  color: color-mix(in oklab, var(--background) 82%, transparent);
+  font:
+    12px "Geist Mono",
+    monospace;
+}
+/* Status */
+.status-section {
+  padding-top: 0;
+}
+.status-section .mono-label {
+  display: block;
+  color: var(--muted-foreground);
+}
+.status-section > h2 {
+  max-width: 22ch;
+  margin: 16px 0 40px;
+  font-size: clamp(34px, 4.6vw, 56px);
+  line-height: 1.05;
+}
+.status-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.status-grid article {
+  padding: 30px 32px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--soft);
+}
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--background);
+  font:
+    12px "Geist Mono",
+    monospace;
+}
+.status-badge svg {
+  width: 14px;
+}
+.status-badge.is-soon {
+  background: var(--border);
+  color: var(--foreground);
+}
+.status-grid ul {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.status-grid li {
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+.status-grid li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
 .closing-section {
   margin: 0 20px;
   padding: clamp(80px, 12vw, 150px) 24px;
   border-radius: 32px;
   text-align: center;
+  background-color: var(--olive);
+  background-image:
+    linear-gradient(180deg, rgb(10 10 15 / 0.5), rgb(10 10 15 / 0.74)),
+    url("/images/gradient-dusk.webp");
+  background-size: cover;
+  background-position: center;
+  color: var(--background);
 }
 .closing-section h2 {
   max-width: 14ch;
@@ -969,6 +1103,12 @@ p {
   .feature-card.wide {
     grid-column: auto;
   }
+  .inside-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .status-grid {
+    grid-template-columns: 1fr;
+  }
   .footer-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1018,6 +1158,16 @@ p {
   .closing-section {
     margin-inline: 10px;
     border-radius: 20px;
+  }
+  .inside-section {
+    margin-inline: 10px;
+    border-radius: 20px;
+  }
+  .inside-grid {
+    grid-template-columns: 1fr;
+  }
+  .inside-grid article {
+    padding: 22px 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1836,6 +1986,37 @@ p {
   display: flex;
   width: fit-content;
   margin: 24px auto;
+}
+.gradient-callout {
+  margin: 0 20px 8px;
+  padding: clamp(56px, 8vw, 96px) 32px;
+  border-radius: 28px;
+  text-align: center;
+  background-color: var(--olive);
+  background-image:
+    linear-gradient(180deg, rgb(10 10 14 / 0.5), rgb(10 10 14 / 0.74)),
+    url("/images/gradient-aurora.webp");
+  background-size: cover;
+  background-position: center;
+  color: var(--background);
+}
+.gradient-callout .mono-label {
+  color: color-mix(in oklab, var(--background) 68%, transparent);
+}
+.gradient-callout h2 {
+  max-width: 20ch;
+  margin: 16px auto 0;
+  font-size: clamp(32px, 4.4vw, 52px);
+  line-height: 1.06;
+}
+.gradient-callout > p {
+  max-width: 52ch;
+  margin: 18px auto 0;
+  color: color-mix(in oklab, var(--background) 78%, transparent);
+}
+.gradient-callout .page-actions {
+  justify-content: center;
+  padding-bottom: 0;
 }
 @media (max-width: 900px) {
   .site-menu-toggle {

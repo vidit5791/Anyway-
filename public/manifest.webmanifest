@@ -1,25 +1,31 @@
 {
   "id": "/app",
-  "name": "Gridline",
-  "short_name": "Gridline",
+  "name": "Anyway",
+  "short_name": "Anyway",
   "description": "A review-first AI coding workspace.",
   "start_url": "/app?source=installed",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0b0f0d",
-  "theme_color": "#245738",
+  "background_color": "#0f0f0f",
+  "theme_color": "#111111",
   "icons": [
     {
-      "src": "/gridline-192.png",
+      "src": "/anyway-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/gridline-512.png",
+      "src": "/anyway-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/anyway-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

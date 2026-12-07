@@ -16,10 +16,10 @@ export function SiteHeader() {
   return (
     <header className="site-nav">
       <Link className="announcement" to="/product">
-        Gridline · Review-first browser workspace <ArrowRight />
+        Anyway · Review-first browser workspace <ArrowRight />
       </Link>
       <div className="nav-inner">
-        <Link to="/" aria-label="Gridline home">
+        <Link to="/" aria-label="Anyway home">
           <BrandMark />
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
@@ -71,7 +71,7 @@ export function SiteFooter() {
           <div>
             <h4>Product</h4>
             <Link to="/product">Overview</Link>
-            <Link to="/app">GridlineEditor</Link>
+            <Link to="/app">AnywayEditor</Link>
             <Link to="/download">Download</Link>
           </div>
           <div>
@@ -88,12 +88,12 @@ export function SiteFooter() {
           </div>
         </nav>
         <div className="copyright">
-          <span>© 2026 Gridline · Made by Substrate</span>
+          <span>© 2026 Anyway · Made by Substrate</span>
           <Link to="/">
             Home <ArrowRight size={16} />
           </Link>
         </div>
-        <Link className="wordmark" to="/" aria-label="Gridline home">
+        <Link className="wordmark" to="/" aria-label="Anyway home">
           <BrandMark large />
         </Link>
       </div>

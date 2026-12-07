@@ -1,4 +1,4 @@
-const CACHE_NAME = "gridline-offline-v1";
+const CACHE_NAME = "anyway-offline-v1";
 const OFFLINE_PAGE = "/offline.html";
 
 self.addEventListener("install", (event) => {

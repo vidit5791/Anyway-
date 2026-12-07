@@ -1,10 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, Check, GitBranch, Lock, Menu, Terminal, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  GitBranch,
+  Lock,
+  Menu,
+  Terminal,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
-const gradientBlueRed = { url: "/images/gradient-blue-red.png" };
-const gradientMulticolor = { url: "/images/gradient-multicolor.png" };
-const gradientPurpleOrange = { url: "/images/gradient-purple-orange.png" };
+const gradientEmber = { url: "/images/gradient-ember.webp" };
+const gradientCobalt = { url: "/images/gradient-cobalt.webp" };
+const gradientVerdant = { url: "/images/gradient-verdant.webp" };
+const gradientDusk = { url: "/images/gradient-dusk.webp" };
+const gradientAurora = { url: "/images/gradient-aurora.webp" };
 import {
   AppPreview,
   DownloadGuide,
@@ -17,13 +28,13 @@ import { BrandMark } from "@/components/brand-mark";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Gridline | Review-first AI coding workspace" },
+      { title: "Anyway | Review-first AI coding workspace" },
       {
         name: "description",
         content:
-          "Gridline is a browser coding workspace for AI-generated code proposals, reviewable diffs, and session-only file changes.",
+          "Anyway is a browser coding workspace for AI-generated code proposals, reviewable diffs, and session-only file changes.",
       },
-      { property: "og:title", content: "Gridline | Review-first AI coding workspace" },
+      { property: "og:title", content: "Anyway | Review-first AI coding workspace" },
       {
         property: "og:description",
         content: "Request AI code proposals, review diffs, and export session-only changes.",
@@ -68,10 +79,10 @@ function Index() {
     <div className="site-shell">
       <nav className={scrolled ? "site-nav is-scrolled" : "site-nav"}>
         <a className="announcement" href="#agents">
-          Introducing GridlineAgents: plans before patches <ArrowRight />
+          Introducing AnywayAgents: plans before patches <ArrowRight />
         </a>
         <div className="nav-inner">
-          <a href="#top" aria-label="Gridline home">
+          <a href="#top" aria-label="Anyway home">
             <Logo />
           </a>
           <div className="desktop-nav">
@@ -116,7 +127,7 @@ function Index() {
         <header className="hero-section">
           <div className="hero-copy">
             <a className="new-pill" href="#agents">
-              <b>New</b> GridlineAgents: plans before patches <ArrowRight />
+              <b>New</b> AnywayAgents: plans before patches <ArrowRight />
             </a>
             <h1>AI coding proposals you review before applying</h1>
             <p>
@@ -159,6 +170,7 @@ function Index() {
             <h2>For the builders</h2>
           </div>
           <div className="builder-band">
+            <span className="band-label">Integration direction · in development</span>
             <p>Built around the way builders actually work</p>
             <div>
               <span>Git</span>
@@ -172,12 +184,16 @@ function Index() {
         </section>
 
         <section className="process-section section wrap" id="agents">
-          <h2>Gridline helps you before, during and after you code.</h2>
+          <h2>Anyway helps you before, during and after you code.</h2>
+          <p className="section-note">
+            The browser workspace ships the plan-and-review flow today. Background agents, test runs
+            and repo sync are the direction we’re building toward.
+          </p>
           <ProcessRow
             eyebrow="Before you code"
             title="Start prepared"
-            text="Open a project and Gridline briefs you: your branch, what’s failing, and what’s waiting on your review."
-            variant="sun"
+            text="Open a project and Anyway briefs you: your branch, what’s failing, and what’s waiting on your review."
+            image={gradientEmber.url}
             items={[
               "2 tests failing on feat/router",
               "PR #214 needs your review",
@@ -189,7 +205,7 @@ function Index() {
             eyebrow="While you code"
             title="Give it your full attention"
             text="Write as much or as little as you like. Agents work in the background, in their own workspaces, and stay out of your way."
-            variant="violet"
+            image={gradientCobalt.url}
             items={[
               "Add rate limiting · Editing",
               "Fix sign-in redirect · Testing",
@@ -200,7 +216,7 @@ function Index() {
             eyebrow="After you code"
             title="Review, done"
             text="Diffs, test results and a drafted pull request are ready the moment an agent finishes, so you can move things forward."
-            variant="blue"
+            image={gradientVerdant.url}
             items={["List changes", "Write PR description", "+3 −1 in router.ts · tests passing"]}
           />
         </section>
@@ -210,7 +226,7 @@ function Index() {
         <section className="memory-section">
           <div className="memory-inner">
             <div>
-              <span className="mono-label">Gridline Chat</span>
+              <span className="mono-label">Anyway Chat</span>
               <h2>Perfect code memory</h2>
             </div>
             <div className="memory-card">
@@ -241,25 +257,25 @@ function Index() {
             <Principle
               number="01"
               quote="No pop-ups, no noise. The editor stays quiet until you ask."
-              image={gradientPurpleOrange.url}
+              image={gradientCobalt.url}
               symbol="↖"
             />
             <Principle
               number="02"
               quote="Indexing runs locally, and nothing leaves your machine unless you turn it on."
-              image={gradientMulticolor.url}
+              image={gradientEmber.url}
               symbol="♧"
             />
             <Principle
               number="03"
               quote="Every change arrives as a diff you can accept, reject or rework."
-              image={gradientBlueRed.url}
+              image={gradientVerdant.url}
               symbol="⌁"
             />
             <Principle
               number="04"
               quote="We ship small and often, and we read every message."
-              variant="green"
+              image={gradientAurora.url}
               symbol="＋"
             />
           </div>
@@ -273,30 +289,82 @@ function Index() {
           <div className="feature-grid">
             <Feature
               title="Agents in the background, not in your way"
-              text="Gridline works quietly while you stay focused on the code in front of you."
-              image={gradientPurpleOrange.url}
+              text="Anyway works quietly while you stay focused on the code in front of you."
+              image={gradientEmber.url}
             />
             <Feature
               title="Works with your tools"
               text="Git, your terminal and the language servers you already rely on."
-              image={gradientMulticolor.url}
+              image={gradientCobalt.url}
             />
             <Feature
               title="Private by default, ready to share"
               text="Your work is just for you. Review it, polish it, then send it as you like."
-              image={gradientBlueRed.url}
+              image={gradientVerdant.url}
             />
             <Feature
               title="Made for the terminal too"
               text="Run agents from the command line and pick the result up in the editor."
-              variant="green"
+              image={gradientDusk.url}
             />
             <Feature
               wide
               title="Syncs with your repo"
               text="Branches, issues and reviews are detected automatically, so every task starts with the right context."
-              variant="green"
+              image={gradientAurora.url}
             />
+          </div>
+        </section>
+
+        <section className="inside-section" id="inside">
+          <div className="wrap">
+            <span className="mono-label">Inside Anyway</span>
+            <h2>What the browser workspace actually does.</h2>
+            <div className="inside-grid">
+              <article>
+                <small>01</small>
+                <h3>Files stay in the tab</h3>
+                <p>
+                  Import up to eight files — 12,000 characters each, 32,000 in total. Everything
+                  lives in this browser session, so export what you want to keep before you close
+                  it.
+                </p>
+              </article>
+              <article>
+                <small>02</small>
+                <h3>Review, then apply</h3>
+                <p>
+                  Every proposal returns a summary, a short plan and the complete replacement file.
+                  The diff reaches your editor only when you accept it; rejecting keeps your
+                  original content untouched.
+                </p>
+              </article>
+              <article>
+                <small>03</small>
+                <h3>Your gateway, your model</h3>
+                <p>
+                  Proposals run through your Vercel project’s AI Gateway on gpt-5.3-codex. Without
+                  gateway access the workspace explains exactly what is missing instead of failing
+                  silently.
+                </p>
+              </article>
+              <article>
+                <small>04</small>
+                <h3>Install, don’t download</h3>
+                <p>
+                  Anyway installs from Microsoft Edge as a browser-managed app on Windows. It opens
+                  straight into the editor — no standalone .exe, and native shells are still in
+                  development.
+                </p>
+              </article>
+            </div>
+            <div className="inside-specs">
+              <span>No shell execution</span>
+              <span>Session-only storage</span>
+              <span>Accept or reject every diff</span>
+              <span>PWA install for Windows</span>
+              <span>macOS and Linux planned</span>
+            </div>
           </div>
         </section>
 
@@ -324,11 +392,42 @@ function Index() {
           </div>
         </section>
 
+        <section className="status-section section wrap" id="status">
+          <span className="mono-label">Status</span>
+          <h2>What you can use today — and what’s next.</h2>
+          <div className="status-grid">
+            <article>
+              <span className="status-badge">
+                <Check aria-hidden="true" /> Available now
+              </span>
+              <ul>
+                <li>Open, edit and export source files in the browser workspace</li>
+                <li>Guided theme workflow: question, approved plan, proposed diff</li>
+                <li>Accept or reject every proposal — rejection keeps the original file</li>
+                <li>Install as a browser-managed app from Microsoft Edge on Windows</li>
+                <li>Feature finder recommendations for your workflow</li>
+              </ul>
+            </article>
+            <article>
+              <span className="status-badge is-soon">
+                <Clock aria-hidden="true" /> In development
+              </span>
+              <ul>
+                <li>General coding agents that work across a whole project</li>
+                <li>Background agents running in their own workspaces</li>
+                <li>Repo sync for branches, issues and reviews</li>
+                <li>Native shell, test execution and drafted pull requests</li>
+                <li>Standalone installers for macOS and Linux</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
         <DownloadGuide />
         <Faq />
 
         <section className="closing-section">
-          <h2>Take Gridline for a spin.</h2>
+          <h2>Take Anyway for a spin.</h2>
           <div>
             <a className="button button-light" href="#download">
               Download for free
@@ -337,7 +436,7 @@ function Index() {
               Talk to us
             </a>
           </div>
-          <p>Available for macOS, Windows and Linux</p>
+          <p>Browser preview today · Windows install from Edge · macOS and Linux planned</p>
         </section>
       </main>
       <Footer />
@@ -354,7 +453,7 @@ function HeroVisual({ noteStep }: { noteStep: number }) {
   ];
   return (
     <div className="hero-visual">
-      <div className="hero-art" style={{ backgroundImage: `url(${gradientMulticolor.url})` }} />
+      <div className="hero-art" style={{ backgroundImage: `url(${gradientCobalt.url})` }} />
       <div className="hero-slab" />
       <div className="app-window">
         <div className="window-dots">
@@ -378,11 +477,11 @@ function HeroVisual({ noteStep }: { noteStep: number }) {
         <div className="generate">✦ Generate review</div>
       </div>
       <div className="agent-call">
-        <div style={{ backgroundImage: `url(${gradientPurpleOrange.url})` }}>
+        <div style={{ backgroundImage: `url(${gradientEmber.url})` }}>
           <span>↖</span>
           <small>Agent 1 · Editing</small>
         </div>
-        <div style={{ backgroundImage: `url(${gradientMulticolor.url})` }}>
+        <div style={{ backgroundImage: `url(${gradientVerdant.url})` }}>
           <span>♧</span>
           <small>Agent 2 · Testing</small>
         </div>
@@ -411,14 +510,14 @@ function ProcessRow({
   eyebrow,
   title,
   text,
-  variant,
+  image,
   items,
   reverse = false,
 }: {
   eyebrow: string;
   title: string;
   text: string;
-  variant: string;
+  image: string;
   items: string[];
   reverse?: boolean;
 }) {
@@ -429,7 +528,7 @@ function ProcessRow({
         <h3>{title}</h3>
         <p>{text}</p>
       </div>
-      <div className={`process-visual ${variant}`}>
+      <div className="process-visual" style={{ backgroundImage: `url(${image})` }}>
         <div className="mock-card">
           <small>{eyebrow}</small>
           {items.map((item, index) => (
@@ -449,24 +548,19 @@ function Principle({
   quote,
   image,
   symbol,
-  variant,
 }: {
   number: string;
   quote: string;
-  image?: string;
+  image: string;
   symbol: string;
-  variant?: string;
 }) {
   return (
     <article className="principle">
       <div>
         <p>“{quote}”</p>
-        <small>Gridline principle {number}</small>
+        <small>Anyway principle {number}</small>
       </div>
-      <div
-        className={`principle-art ${variant ?? ""}`}
-        style={image ? { backgroundImage: `url(${image})` } : undefined}
-      >
+      <div className="principle-art" style={{ backgroundImage: `url(${image})` }}>
         <span>{symbol}</span>
       </div>
     </article>
@@ -477,19 +571,17 @@ function Feature({
   title,
   text,
   image,
-  variant,
   wide = false,
 }: {
   title: string;
   text: string;
-  image?: string;
-  variant?: string;
+  image: string;
   wide?: boolean;
 }) {
   return (
     <article
-      className={`feature-card ${wide ? "wide" : ""} ${variant ?? ""}`}
-      style={image ? { backgroundImage: `url(${image})` } : undefined}
+      className={`feature-card ${wide ? "wide" : ""}`}
+      style={{ backgroundImage: `url(${image})` }}
     >
       <h3>{title}</h3>
       <p>{text}</p>
@@ -504,8 +596,8 @@ function Footer() {
         <nav className="footer-grid" aria-label="Footer">
           <div>
             <h4>Product</h4>
-            <Link to="/app">GridlineEditor</Link>
-            <a href="#agents">GridlineAgents</a>
+            <Link to="/app">AnywayEditor</Link>
+            <a href="#agents">AnywayAgents</a>
             <a href="#download">Download</a>
           </div>
           <div>
@@ -517,17 +609,17 @@ function Footer() {
           <div>
             <h4>Resources</h4>
             <a href="#preview">App preview</a>
-            <a href="#download">System requirements</a>
+            <a href="#status">Availability</a>
             <a href="#faq">FAQ</a>
           </div>
         </nav>
         <div className="copyright">
-          <span>© 2026 Gridline · Made by Substrate</span>
+          <span>© 2026 Anyway · Made by Substrate</span>
           <a href="#top" className="back-to-top">
             Back to top <ArrowRight aria-hidden="true" />
           </a>
         </div>
-        <a className="wordmark" href="#top" aria-label="Gridline home">
+        <a className="wordmark" href="#top" aria-label="Anyway home">
           <Logo large />
         </a>
       </div>

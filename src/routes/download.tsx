@@ -18,8 +18,8 @@ function DownloadRoute() {
 export const Route = createFileRoute("/download")({
   head: () =>
     pageHead(
-      "Install Gridline on Windows",
-      "Install Gridline as a browser-managed app from Microsoft Edge. A standalone .exe is not published.",
+      "Install Anyway on Windows",
+      "Install Anyway as a browser-managed app from Microsoft Edge. A standalone .exe is not published.",
     ),
   component: DownloadRoute,
 });

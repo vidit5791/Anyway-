@@ -13,6 +13,6 @@ function ProductRoute() {
 }
 
 export const Route = createFileRoute("/product")({
-  head: () => pageHead("Product", "Explore Gridline's review-first coding workspace."),
+  head: () => pageHead("Product", "Explore Anyway's review-first coding workspace."),
   component: ProductRoute,
 });
