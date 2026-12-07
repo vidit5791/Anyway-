@@ -72,13 +72,13 @@ export function InstallAppButton() {
   const { available, installed, install } = useContext(InstallContext);
 
   if (installed) {
-    return <p role="status">Gridline is installed on this device.</p>;
+    return <p role="status">Anyway is installed on this device.</p>;
   }
 
   if (available) {
     return (
       <Button className="pwa-install-button" type="button" onClick={() => void install()}>
-        Install Gridline
+        Install Anyway
       </Button>
     );
   }

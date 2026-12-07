@@ -11,7 +11,7 @@ function FaqRoute() {
         <PageIntro
           label="Help"
           title="Questions, answered"
-          text="How Gridline's early-access workspace works today."
+          text="How Anyway's early-access workspace works today."
         />
         <Faq />
       </main>
@@ -22,6 +22,6 @@ function FaqRoute() {
 
 export const Route = createFileRoute("/faq")({
   head: () =>
-    pageHead("FAQ", "Answers about Gridline's browser workspace and early-access release."),
+    pageHead("FAQ", "Answers about Anyway's browser workspace and early-access release."),
   component: FaqRoute,
 });

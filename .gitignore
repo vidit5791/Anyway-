@@ -20,6 +20,12 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Anyway desktop build output
+desktop/release
+desktop/release-build
+desktop/artifacts
+desktop/dist
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

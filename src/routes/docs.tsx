@@ -13,6 +13,6 @@ function DocsRoute() {
 }
 
 export const Route = createFileRoute("/docs")({
-  head: () => pageHead("Getting started", "Learn how to open, edit and review files in Gridline."),
+  head: () => pageHead("Getting started", "Learn how to open, edit and review files in Anyway."),
   component: DocsRoute,
 });

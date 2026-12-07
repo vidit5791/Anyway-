@@ -13,6 +13,6 @@ function TeamsRoute() {
 }
 
 export const Route = createFileRoute("/teams")({
-  head: () => pageHead("Teams", "Explore Gridline's product direction for software teams."),
+  head: () => pageHead("Teams", "Explore Anyway's product direction for software teams."),
   component: TeamsRoute,
 });

@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep marketing content static and component-driven because Gridline v1 has no backend.
+- Keep marketing content static and component-driven because Anyway v1 has no backend.
 - Keep the browser editor on /app with session-only file state and explicit file import/export; desktop shell and general coding-agent execution remain labeled in development.
 - Use the diff library for review comparisons and apply proposals only after explicit acceptance, preserving original content on rejection.
 - Embed /app in the marketing preview so welcome, editing and review interactions share the actual workspace rather than a separate mock.

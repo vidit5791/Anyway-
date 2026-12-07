@@ -21,6 +21,6 @@ function RecommendRoute() {
 }
 
 export const Route = createFileRoute("/recommend")({
-  head: () => pageHead("Feature finder", "Find Gridline features for your workflow."),
+  head: () => pageHead("Feature finder", "Find Anyway features for your workflow."),
   component: RecommendRoute,
 });
