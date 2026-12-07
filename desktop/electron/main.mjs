@@ -1,0 +1,280 @@
+import { app, BrowserWindow, ipcMain, Menu, dialog, shell } from "electron";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import * as files from "./services/files.mjs";
+import * as git from "./services/git.mjs";
+import * as terminal from "./services/terminal.mjs";
+import * as ai from "./services/ai.mjs";
+import * as settings from "./services/settings.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const isSmoke = process.env.ANYWAY_SMOKE === "1";
+const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+
+let mainWindow = null;
+
+app.setAppUserModelId("com.anyway.editor");
+
+if (process.env.ANYWAY_USER_DATA) app.setPath("userData", path.resolve(process.env.ANYWAY_USER_DATA));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 980,
+    minHeight: 620,
+    show: false,
+    frame: false,
+    backgroundColor: "#f8f8f7",
+    title: "Anyway",
+    icon: path.join(__dirname, "../build/icon.png"),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      spellcheck: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  win.on("maximize", () => win.webContents.send("window:maximized", true));
+  win.on("unmaximize", () => win.webContents.send("window:maximized", false));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    const current = win.webContents.getURL();
+    if (url !== current) event.preventDefault();
+  });
+
+  if (devServerUrl) win.loadURL(devServerUrl);
+  else win.loadFile(path.join(__dirname, "../dist/index.html"));
+
+  return win;
+}
+
+function registerIpc(win) {
+  const send = (channel, payload) => {
+    if (!win.isDestroyed()) win.webContents.send(channel, payload);
+  };
+  files.setChangeHandler(() => send("fs:changed"));
+
+  const handle = (channel, fn) => ipcMain.handle(channel, async (_event, ...args) => fn(...args));
+
+  handle("window:minimize", () => win.minimize());
+  handle("window:toggleMaximize", () => {
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+    return win.isMaximized();
+  });
+  handle("window:close", () => win.close());
+  handle("window:isMaximized", () => win.isMaximized());
+
+  handle("app:info", () => ({
+    version: app.getVersion(),
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+  }));
+
+  handle("dialog:openFolder", async () => {
+    const opened = await files.chooseFolder(win);
+    if (opened) settings.touchFolder(opened.root);
+    return opened;
+  });
+  handle("dialog:openFolderAt", async (dir) => {
+    if (!dir || !fs.existsSync(dir)) throw new Error("That folder no longer exists.");
+    const opened = await files.openFolderAt(dir);
+    settings.touchFolder(opened.root);
+    return opened;
+  });
+  handle("dialog:saveAs", (name, content) => files.saveAs(win, name, content));
+
+  handle("fs:list", (dir) => files.listDir(dir));
+  handle("fs:listAll", () => files.listAll());
+  handle("fs:read", (filePath) => files.readFile(filePath));
+  handle("fs:write", (filePath, content) => files.writeFile(filePath, content));
+  handle("fs:create", (parent, name, type) => files.createEntry(parent, name, type));
+  handle("fs:search", (query) => files.search(query));
+
+  handle("git:status", () => git.status());
+  handle("git:diff", (filePath, staged) => git.diff(filePath, staged));
+  handle("git:stage", (paths) => git.stage(paths));
+  handle("git:commit", (message) => git.commit(message));
+
+  handle("term:run", (command) => {
+    terminal.setTerminalSender(win.webContents);
+    return terminal.run(command);
+  });
+  handle("term:stop", () => terminal.stop());
+
+  handle("ai:propose", (payload) => ai.propose(payload));
+  handle("ai:test", (payload) => ai.test(payload));
+  handle("ai:models", () => ai.models());
+
+  handle("settings:get", () => settings.publicSettings());
+  handle("settings:setKey", (provider, key) => settings.setKey(provider, key));
+  handle("settings:clearKey", (provider) => settings.clearKey(provider));
+  handle("settings:setPreference", (patch) => settings.setPreference(patch));
+
+  handle("shell:openExternal", (url) => {
+    if (!/^https?:\/\//.test(String(url))) throw new Error("Only http(s) links can be opened.");
+    return shell.openExternal(url);
+  });
+  handle("shell:showItemInFolder", (target) => {
+    shell.showItemInFolder(target);
+    return true;
+  });
+}
+
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  if (isSmoke && process.env.ANYWAY_SMOKE_FOLDER) {
+    settings.touchFolder(path.resolve(process.env.ANYWAY_SMOKE_FOLDER));
+  }
+  mainWindow = createWindow();
+  registerIpc(mainWindow);
+
+  mainWindow.once("ready-to-show", () => {
+    if (!isSmoke) mainWindow.show();
+  });
+
+  if (isSmoke) {
+    const fail = (message) => {
+      console.error("SMOKE FAIL: " + message);
+      app.exit(1);
+    };
+    const timeout = setTimeout(() => fail("did not finish loading in 30s"), 30_000);
+    mainWindow.webContents.on("did-finish-load", async () => {
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 1800));
+        const probe = await mainWindow.webContents.executeJavaScript(
+          `({ root: !!document.querySelector('#root'), app: !!document.querySelector('.app'), title: document.title, buttons: document.querySelectorAll('button').length, text: document.body.innerText.slice(0, 120) })`,
+        );
+        if (!probe.app) return fail("app shell not rendered: " + JSON.stringify(probe));
+        const image = await mainWindow.webContents.capturePage();
+        const outDir = path.join(process.cwd(), "artifacts");
+        fs.mkdirSync(outDir, { recursive: true });
+        fs.writeFileSync(path.join(outDir, "smoke.png"), image.toPNG());
+
+        if (process.env.ANYWAY_SMOKE_FLOW === "1") {
+          const clicked = await mainWindow.webContents.executeJavaScript(
+            `(() => {
+              const rows = [...document.querySelectorAll('.tree-row')].filter((row) => !row.classList.contains('is-root'));
+              const target = rows.find((row) => row.textContent.includes('package.json')) || rows[0];
+              if (target) target.click();
+              return { rows: rows.length, clicked: target ? target.textContent : null };
+            })()`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          await mainWindow.webContents.executeJavaScript("document.querySelector('.editor-host .cm-content')?.focus()");
+          await mainWindow.webContents.executeJavaScript(
+            "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true }))",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          const editorShot = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(path.join(outDir, "smoke-editor.png"), editorShot.toPNG());
+
+          await mainWindow.webContents.executeJavaScript(
+            "document.querySelector('.overlay')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))",
+          );
+          await mainWindow.webContents.executeJavaScript(
+            "(document.querySelector('.sb-utility') || { click() {} }).click()",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const gitInfo = await mainWindow.webContents.executeJavaScript(
+            `(() => {
+              const rows = [...document.querySelectorAll('.git-row')];
+              const name = (row) => row.querySelector('.git-name')?.textContent || '';
+              const target = rows.find((row) => /\\.(tsx?|jsx?|md|json|css|html)$/.test(name(row))) || rows[0];
+              if (target) target.click();
+              return { rows: rows.length, first: target ? target.textContent : null };
+            })()`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          const diffShot = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(path.join(outDir, "smoke-diff.png"), diffShot.toPNG());
+
+          await mainWindow.webContents.executeJavaScript(
+            "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true, bubbles: true }))",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          await mainWindow.webContents.executeJavaScript(
+            `(() => {
+              const input = document.querySelector('.terminal-input-row input');
+              if (!input) return false;
+              const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              setter.call(input, 'git rev-parse --abbrev-ref HEAD');
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+              return true;
+            })()`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 1600));
+          const termShot = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(path.join(outDir, "smoke-terminal.png"), termShot.toPNG());
+
+          await mainWindow.webContents.executeJavaScript(
+            "window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', ctrlKey: true, bubbles: true }))",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          const settingsShot = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(path.join(outDir, "smoke-settings.png"), settingsShot.toPNG());
+
+          await mainWindow.webContents.executeJavaScript(
+            "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', ctrlKey: true, bubbles: true }))",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const homeShot = await mainWindow.webContents.capturePage();
+          fs.writeFileSync(path.join(outDir, "smoke-home.png"), homeShot.toPNG());
+
+          console.log("SMOKE FLOW " + JSON.stringify({ ...clicked, git: gitInfo }));
+        }
+
+        console.log("SMOKE OK " + JSON.stringify(probe));
+        clearTimeout(timeout);
+        setTimeout(() => app.exit(0), 300);
+      } catch (error) {
+        fail(error.message);
+      }
+    });
+    mainWindow.webContents.on("console-message", (event) => {
+      if (event.level === "error") console.error("RENDERER:", event.message);
+    });
+    mainWindow.showInactive();
+  }
+
+  if (devServerUrl && process.env.ANYWAY_DEVTOOLS === "1")
+    mainWindow.webContents.openDevTools({ mode: "detach" });
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  terminal.dispose();
+  files.stopWatch();
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => terminal.dispose());
+
+process.on("uncaughtException", (error) => {
+  console.error("MAIN ERROR:", error);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    dialog.showErrorBox("Anyway error", String(error?.message ?? error));
+  }
+});

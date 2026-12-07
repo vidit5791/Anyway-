@@ -1,0 +1,63 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+const listen = (channel, callback) => {
+  const handler = (_event, payload) => callback(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
+
+contextBridge.exposeInMainWorld("anyway", {
+  platform: process.platform,
+  window: {
+    minimize: () => invoke("window:minimize"),
+    toggleMaximize: () => invoke("window:toggleMaximize"),
+    close: () => invoke("window:close"),
+    isMaximized: () => invoke("window:isMaximized"),
+    onMaximized: (callback) => listen("window:maximized", callback),
+  },
+  app: {
+    info: () => invoke("app:info"),
+  },
+  dialog: {
+    openFolder: () => invoke("dialog:openFolder"),
+    openFolderAt: (dir) => invoke("dialog:openFolderAt", dir),
+    saveAs: (name, content) => invoke("dialog:saveAs", name, content),
+  },
+  fs: {
+    list: (dir) => invoke("fs:list", dir),
+    listAll: () => invoke("fs:listAll"),
+    read: (filePath) => invoke("fs:read", filePath),
+    write: (filePath, content) => invoke("fs:write", filePath, content),
+    create: (parent, name, type) => invoke("fs:create", parent, name, type),
+    search: (query) => invoke("fs:search", query),
+    onChanged: (callback) => listen("fs:changed", callback),
+  },
+  git: {
+    status: () => invoke("git:status"),
+    diff: (filePath, staged) => invoke("git:diff", filePath, staged),
+    stage: (paths) => invoke("git:stage", paths),
+    commit: (message) => invoke("git:commit", message),
+  },
+  terminal: {
+    run: (command) => invoke("term:run", command),
+    stop: () => invoke("term:stop"),
+    onData: (callback) => listen("term:data", callback),
+    onExit: (callback) => listen("term:exit", callback),
+  },
+  ai: {
+    propose: (payload) => invoke("ai:propose", payload),
+    test: (payload) => invoke("ai:test", payload),
+    models: () => invoke("ai:models"),
+  },
+  settings: {
+    get: () => invoke("settings:get"),
+    setKey: (provider, key) => invoke("settings:setKey", provider, key),
+    clearKey: (provider) => invoke("settings:clearKey", provider),
+    setPreference: (patch) => invoke("settings:setPreference", patch),
+  },
+  shell: {
+    openExternal: (url) => invoke("shell:openExternal", url),
+    showItemInFolder: (target) => invoke("shell:showItemInFolder", target),
+  },
+});

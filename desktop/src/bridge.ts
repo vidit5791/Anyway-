@@ -1,0 +1,195 @@
+export type Entry = { name: string; path: string; type: "dir" | "file" };
+
+export type GitFile = {
+  path: string;
+  relative: string;
+  index: string;
+  working: string;
+  untracked: boolean;
+  staged: boolean;
+};
+
+export type GitStatus = {
+  isRepo: boolean;
+  branch: string;
+  files: GitFile[];
+  ahead: number;
+  behind: number;
+};
+
+export type FileRead = { content: string; mtimeMs: number };
+
+export type Proposal = {
+  fileName: string;
+  summary: string;
+  plan: string[];
+  content: string;
+  model: string;
+};
+
+export type SearchResult = { path: string; relative: string; line: number; text: string };
+
+export type Theme = "light" | "dark" | "system";
+export type AiProvider = "ollama" | "openrouter" | "gateway";
+
+export type ModelInfo = {
+  id: string;
+  name: string;
+  provider: AiProvider;
+  free: boolean;
+  note?: string;
+};
+
+export type ProviderInfo = {
+  id: AiProvider;
+  name: string;
+  subtitle: string;
+  requiresKey: boolean;
+  docsUrl: string;
+  hint: string;
+};
+
+export type ModelCatalog = {
+  providers: ProviderInfo[];
+  models: ModelInfo[];
+  ollama: { available: boolean; models: string[] };
+};
+
+export type Settings = {
+  apiKeySet: boolean;
+  openrouterKeySet: boolean;
+  provider: AiProvider;
+  model: string;
+  theme: Theme;
+  ollamaUrl: string;
+  fontSize: number;
+  defaultMode: "Agent" | "Plan";
+  autoOpenFolder: boolean;
+  recentFolders: string[];
+  lastFolder: string | null;
+  version: string;
+};
+
+export type AppInfo = { version: string; platform: string; isPackaged: boolean };
+
+export type TermData = { stream: "out" | "err" | "system"; text: string };
+export type TermExit = { code: number | null; signal: string | null };
+
+type Unsubscribe = () => void;
+
+export type AnywayApi = {
+  platform: string;
+  window: {
+    minimize: () => Promise<void>;
+    toggleMaximize: () => Promise<boolean>;
+    close: () => Promise<void>;
+    isMaximized: () => Promise<boolean>;
+    onMaximized: (callback: (maximized: boolean) => void) => Unsubscribe;
+  };
+  app: { info: () => Promise<AppInfo> };
+  dialog: {
+    openFolder: () => Promise<{ root: string; name: string } | null>;
+    openFolderAt: (dir: string) => Promise<{ root: string; name: string }>;
+    saveAs: (name: string, content: string) => Promise<string | null>;
+  };
+  fs: {
+    list: (dir: string) => Promise<Entry[]>;
+    listAll: () => Promise<string[]>;
+    read: (filePath: string) => Promise<FileRead>;
+    write: (filePath: string, content: string) => Promise<{ mtimeMs: number }>;
+    create: (parent: string, name: string, type: "file" | "dir") => Promise<{ path: string; type: string }>;
+    search: (query: string) => Promise<SearchResult[]>;
+    onChanged: (callback: () => void) => Unsubscribe;
+  };
+  git: {
+    status: () => Promise<GitStatus>;
+    diff: (filePath: string, staged?: boolean) => Promise<{ diff: string; error?: string }>;
+    stage: (paths?: string[]) => Promise<{ ok: boolean }>;
+    commit: (message: string) => Promise<{ output: string }>;
+  };
+  terminal: {
+    run: (command: string) => Promise<{ pid: number }>;
+    stop: () => Promise<{ stopped: boolean }>;
+    onData: (callback: (data: TermData) => void) => Unsubscribe;
+    onExit: (callback: (data: TermExit) => void) => Unsubscribe;
+  };
+  ai: {
+    propose: (payload: {
+      request: string;
+      mode: "Agent" | "Plan";
+      activeFile: string;
+      files: { name: string; content: string }[];
+      provider: AiProvider;
+      model: string;
+    }) => Promise<Proposal>;
+    test: (payload: {
+      provider: AiProvider;
+      key?: string;
+      model?: string;
+      url?: string;
+    }) => Promise<{ ok: boolean; model: string; models?: string[] }>;
+    models: () => Promise<ModelCatalog>;
+  };
+  settings: {
+    get: () => Promise<Settings>;
+    setKey: (provider: AiProvider, key: string) => Promise<Settings>;
+    clearKey: (provider: AiProvider) => Promise<Settings>;
+    setPreference: (patch: Partial<Pick<Settings, "provider" | "model" | "theme" | "ollamaUrl" | "fontSize" | "defaultMode" | "autoOpenFolder">>) => Promise<Settings>;
+  };
+  shell: {
+    openExternal: (url: string) => Promise<void>;
+    showItemInFolder: (target: string) => Promise<boolean>;
+  };
+};
+
+declare global {
+  interface Window {
+    anyway?: AnywayApi;
+  }
+}
+
+export const api = window.anyway as AnywayApi;
+
+export function errorMessage(error: unknown) {
+  const raw = error instanceof Error ? error.message : String(error ?? "Something went wrong.");
+  return raw.replace(/^Error invoking remote method '[^']+': Error: /, "").replace(/^Error: /, "");
+}
+
+export function baseName(filePath: string) {
+  const parts = filePath.split(/[\\/]/);
+  return parts[parts.length - 1] || filePath;
+}
+
+export function dirName(filePath: string) {
+  const idx = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
+  return idx > 0 ? filePath.slice(0, idx) : filePath;
+}
+
+export function languageOf(filePath: string) {
+  const ext = filePath.toLowerCase().split(".").pop() ?? "";
+  const map: Record<string, string> = {
+    ts: "TypeScript",
+    tsx: "TypeScript React",
+    js: "JavaScript",
+    jsx: "JavaScript React",
+    mjs: "JavaScript",
+    cjs: "JavaScript",
+    json: "JSON",
+    css: "CSS",
+    scss: "SCSS",
+    html: "HTML",
+    htm: "HTML",
+    md: "Markdown",
+    mdx: "MDX",
+    py: "Python",
+    rs: "Rust",
+    go: "Go",
+    yml: "YAML",
+    yaml: "YAML",
+    sh: "Shell",
+    toml: "TOML",
+    sql: "SQL",
+    txt: "Plain Text",
+  };
+  return map[ext] ?? "Plain Text";
+}

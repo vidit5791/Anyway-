@@ -1,9 +1,13 @@
-- [x] Build the uploaded Gridline welcome screen and editor workspace at /app.
+- [x] Build the uploaded Anyway welcome screen and editor workspace at /app.
 - [x] Connect website preview and path chooser to the workspace.
 - [x] Verify file editing, export, and accept/reject review flows.
 - [x] Replace the website mock preview with the working /app workspace.
 - [x] Check supplied documentation and owner clarifications; enrich the feature catalog and show proposed release targets only.
-- [ ] Expand Gridline into separate website pages with shared navigation and footer.
+- [x] Build the Electron desktop app shell with Cursor-style explorer, editor, diff review, terminal, source control, and agent panel.
+- [x] Redesign the desktop app around an agent-first chat home, settings page, light/dark themes, and a free-model catalog (Ollama, OpenRouter free tier, AI Gateway).
+- [x] Verify the packaged Windows app launches, renders, opens folders, and runs commands.
+- [ ] Expand Anyway into separate website pages with shared navigation and footer.
 - [ ] Verify page navigation, direct links and mobile layout.
+- [ ] Test live AI proposals with a Gateway key end to end: generate, review diff, accept to disk, reject without changes.
+- [ ] Publish signed Windows installers: blocked on code signing certificate, release builds and confirmed download URLs.
 - [ ] Apply exact OS minima and RAM/disk allocations: blocked on revised PRD 1.1 table (uploaded file is PRD 1.0).
-- [ ] Enable real installers: blocked on uploaded release builds and confirmed download URLs.
