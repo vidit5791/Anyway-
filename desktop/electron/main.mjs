@@ -144,6 +144,12 @@ app.whenReady().then(async () => {
   if (isSmoke && process.env.ANYWAY_SMOKE_FOLDER) {
     settings.touchFolder(path.resolve(process.env.ANYWAY_SMOKE_FOLDER));
   }
+  if (isSmoke && process.env.ANYWAY_SMOKE_MODEL) {
+    settings.setPreference({ provider: "ollama", model: process.env.ANYWAY_SMOKE_MODEL });
+  }
+  if (isSmoke && process.env.ANYWAY_SMOKE_THEME) {
+    settings.setPreference({ theme: process.env.ANYWAY_SMOKE_THEME });
+  }
   mainWindow = createWindow();
   registerIpc(mainWindow);
 
@@ -156,7 +162,10 @@ app.whenReady().then(async () => {
       console.error("SMOKE FAIL: " + message);
       app.exit(1);
     };
-    const timeout = setTimeout(() => fail("did not finish loading in 30s"), 30_000);
+    const timeout = setTimeout(
+      () => fail("did not finish loading in time"),
+      process.env.ANYWAY_SMOKE_AGENT === "1" ? 300_000 : 30_000,
+    );
     mainWindow.webContents.on("did-finish-load", async () => {
       try {
         await new Promise((resolve) => setTimeout(resolve, 1800));
@@ -240,7 +249,82 @@ app.whenReady().then(async () => {
           const homeShot = await mainWindow.webContents.capturePage();
           fs.writeFileSync(path.join(outDir, "smoke-home.png"), homeShot.toPNG());
 
-          console.log("SMOKE FLOW " + JSON.stringify({ ...clicked, git: gitInfo }));
+          let agent = null;
+          if (process.env.ANYWAY_SMOKE_AGENT === "1") {
+            const requestText = (process.env.ANYWAY_SMOKE_REQUEST || "Add a short comment above the greeting constant.").replace(/'/g, "\\'");
+            const submitted = await mainWindow.webContents.executeJavaScript(
+              `(() => {
+                const input = document.querySelector('.composer-input');
+                if (!input) return false;
+                const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+                setter.call(input, '${requestText}');
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                return true;
+              })()`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            await mainWindow.webContents.executeJavaScript(
+              "(document.querySelector('.composer-send') || { click() {} }).click()",
+            );
+            const deadline = Date.now() + 240_000;
+            let state = "pending";
+            while (Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+              state = await mainWindow.webContents.executeJavaScript(
+                `(() => {
+                  if (document.querySelector('.agent-error')) return 'error';
+                  if (document.querySelector('.agent-card')) return 'proposal';
+                  return 'pending';
+                })()`,
+              );
+              if (state !== "pending") break;
+            }
+            const agentShot = await mainWindow.webContents.capturePage();
+            fs.writeFileSync(path.join(outDir, "smoke-agent.png"), agentShot.toPNG());
+            const details = await mainWindow.webContents.executeJavaScript(
+              `(() => ({
+                error: document.querySelector('.agent-error')?.textContent ?? null,
+                summary: document.querySelector('.agent-summary')?.textContent ?? null,
+                plan: [...document.querySelectorAll('.agent-plan li')].map((item) => item.textContent),
+              }))()`,
+            );
+            let accepted = false;
+            if (state === "proposal") {
+              const action = process.env.ANYWAY_SMOKE_ACTION === "discard" ? "Discard" : "Accept";
+              accepted = await mainWindow.webContents.executeJavaScript(
+                `(() => {
+                  const button = [...document.querySelectorAll('.agent-card button')].find((item) => item.textContent.includes('${action}'));
+                  if (button) button.click();
+                  return !!button;
+                })()`,
+              );
+              await new Promise((resolve) => setTimeout(resolve, 1200));
+            }
+            const acceptedShot = await mainWindow.webContents.capturePage();
+            fs.writeFileSync(path.join(outDir, "smoke-agent-accepted.png"), acceptedShot.toPNG());
+            let undone = false;
+            if (accepted && process.env.ANYWAY_SMOKE_UNDO === "1") {
+              undone = await mainWindow.webContents.executeJavaScript(
+                "(() => { const button = document.querySelector('.undo-chip'); if (button) button.click(); return !!button; })()",
+              );
+              await new Promise((resolve) => setTimeout(resolve, 900));
+              const undoneShot = await mainWindow.webContents.capturePage();
+              fs.writeFileSync(path.join(outDir, "smoke-agent-undone.png"), undoneShot.toPNG());
+            }
+            const testFile = process.env.ANYWAY_SMOKE_FOLDER
+              ? path.join(path.resolve(process.env.ANYWAY_SMOKE_FOLDER), "sample.ts")
+              : null;
+            agent = {
+              submitted,
+              state,
+              accepted,
+              undone,
+              ...details,
+              file: testFile && fs.existsSync(testFile) ? fs.readFileSync(testFile, "utf8").slice(0, 400) : null,
+            };
+          }
+
+          console.log("SMOKE FLOW " + JSON.stringify({ ...clicked, git: gitInfo, agent }));
         }
 
         console.log("SMOKE OK " + JSON.stringify(probe));

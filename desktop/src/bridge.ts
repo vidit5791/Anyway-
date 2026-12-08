@@ -19,11 +19,12 @@ export type GitStatus = {
 
 export type FileRead = { content: string; mtimeMs: number };
 
+export type ProposedFile = { fileName: string; content: string };
+
 export type Proposal = {
-  fileName: string;
   summary: string;
   plan: string[];
-  content: string;
+  files: ProposedFile[];
   model: string;
 };
 

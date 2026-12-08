@@ -26,12 +26,34 @@ import { Tabs } from "./components/Tabs";
 import { TerminalPanel } from "./components/TerminalPanel";
 import { TitleBar, type Menu } from "./components/TitleBar";
 import type { Tab } from "./types";
-import { ChevronRight, FileText, FolderOpen } from "lucide-react";
+import { ChevronRight, FileText, FolderOpen, Undo2 } from "lucide-react";
 
 type Folder = { root: string; name: string };
 type AgentPhase = "idle" | "thinking" | "review" | "done";
 type DiffState = { kind: "proposal" | "git"; title: string; patch: string; filePath: string };
 type Surface = "chat" | "editor";
+type AppliedChange = { path: string; before: string };
+
+function resolveModel(catalog: ModelCatalog | null, settings: Settings | null): ModelInfo | null {
+  if (!settings) return null;
+  const models = catalog?.models ?? [];
+  const stored = models.find((model) => model.id === settings.model && model.provider === settings.provider);
+  if (stored) return stored;
+  const sameProvider = models.find((model) => model.provider === settings.provider);
+  if (sameProvider) return sameProvider;
+  const readyFallback = models.find((model) => {
+    if (model.provider === "openrouter") return settings.openrouterKeySet;
+    if (model.provider === "gateway") return settings.apiKeySet;
+    return true;
+  });
+  if (readyFallback) return readyFallback;
+  return {
+    id: settings.model,
+    name: settings.model.split("/").pop() ?? settings.model,
+    provider: settings.provider,
+    free: settings.provider !== "gateway",
+  };
+}
 
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -57,8 +79,10 @@ export default function App() {
   const [diffState, setDiffState] = useState<DiffState | null>(null);
   const [agentMode, setAgentMode] = useState<"Agent" | "Plan">("Agent");
   const [agentRequest, setAgentRequest] = useState("");
+  const [extraContext, setExtraContext] = useState<string[]>([]);
   const [agentPhase, setAgentPhase] = useState<AgentPhase>("idle");
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [lastApplied, setLastApplied] = useState<AppliedChange[] | null>(null);
   const [agentPlan, setAgentPlan] = useState<string[] | null>(null);
   const [agentSummary, setAgentSummary] = useState<string | null>(null);
   const [agentResult, setAgentResult] = useState<string | null>(null);
@@ -89,31 +113,38 @@ export default function App() {
 
   const active = tabs.find((tab) => tab.path === activePath) ?? null;
 
-  const selectedModel: ModelInfo | null = useMemo(() => {
-    if (!settings) return null;
-    const stored = catalog?.models.find((model) => model.id === settings.model);
-    if (stored) return stored;
-    return {
-      id: settings.model,
-      name: settings.model.split("/").pop() ?? settings.model,
-      provider: settings.provider,
-      free: settings.provider !== "gateway",
-    };
-  }, [catalog, settings]);
+  const selectedModel: ModelInfo | null = useMemo(() => resolveModel(catalog, settings), [catalog, settings]);
 
   const providerReady = useMemo(() => {
     if (!settings || !selectedModel) return false;
-    if (selectedModel.provider === "ollama") return true;
+    if (selectedModel.provider === "ollama") {
+      return !!catalog?.ollama.available && !!catalog.models.some((model) => model.provider === "ollama" && model.id === selectedModel.id);
+    }
     if (selectedModel.provider === "openrouter") return settings.openrouterKeySet;
     return settings.apiKeySet;
-  }, [settings, selectedModel]);
+  }, [catalog, settings, selectedModel]);
 
   const providerNote = useMemo(() => {
     if (!selectedModel) return null;
+    if (selectedModel.provider === "ollama") {
+      if (!catalog?.ollama.available) return "Ollama isn't running. Start it or choose a hosted model.";
+      if (!catalog.models.some((model) => model.provider === "ollama" && model.id === selectedModel.id))
+        return "This Ollama model isn't installed. Pull it or choose an installed one.";
+      return null;
+    }
     if (selectedModel.provider === "openrouter") return "Add an OpenRouter key to use free hosted models.";
     if (selectedModel.provider === "gateway") return "Add a Vercel AI Gateway key to use this model.";
     return null;
-  }, [selectedModel]);
+  }, [catalog, selectedModel]);
+
+  useEffect(() => {
+    if (!settings || !catalog || !selectedModel) return;
+    if (selectedModel.provider !== settings.provider || selectedModel.id === settings.model) return;
+    api.settings
+      .setPreference({ model: selectedModel.id, provider: selectedModel.provider })
+      .then((next) => setSettings(next))
+      .catch(() => {});
+  }, [catalog, settings, selectedModel]);
 
   useEffect(() => {
     if (!notice) return;
@@ -171,11 +202,20 @@ export default function App() {
   const newChat = useCallback(() => {
     resetAgent();
     setAgentRequest("");
+    setExtraContext([]);
     setDiffState(null);
     setSurface("chat");
     setView("files");
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer-input")?.focus());
   }, [resetAgent]);
+
+  const addContext = useCallback((filePath: string) => {
+    setExtraContext((prev) => (prev.includes(filePath) ? prev : [...prev, filePath].slice(0, 5)));
+  }, []);
+
+  const removeContext = useCallback((filePath: string) => {
+    setExtraContext((prev) => prev.filter((item) => item !== filePath));
+  }, []);
 
   const adoptFolder = useCallback(
     async (folder: Folder) => {
@@ -187,6 +227,7 @@ export default function App() {
       setDiffState(null);
       resetAgent();
       setAgentRequest("");
+      setExtraContext([]);
       setSurface("chat");
       setView("files");
       setCommitMessage("");
@@ -368,7 +409,7 @@ export default function App() {
     async (filePath: string) => {
       setDiffState(null);
       setSurface("editor");
-      if (proposal && proposal.fileName !== filePath) {
+      if (proposal && !proposal.files.some((file) => file.fileName === filePath)) {
         resetAgent();
       }
       if (tabsRef.current.some((tab) => tab.path === filePath)) {
@@ -538,16 +579,25 @@ export default function App() {
       setAgentError("Open a file before asking the agent.");
       return;
     }
-    const model = catalogRef.current?.models.find((item) => item.id === settingsRef.current?.model);
+    const model = resolveModel(catalogRef.current, settingsRef.current);
     const provider = model?.provider ?? settingsRef.current?.provider ?? "ollama";
     const modelId = model?.id ?? settingsRef.current?.model ?? "qwen2.5-coder:7b";
     const stored = settingsRef.current;
-    const ready = provider === "ollama" || (provider === "openrouter" ? stored?.openrouterKeySet : stored?.apiKeySet);
+    const ready =
+      provider === "ollama"
+        ? !!catalogRef.current?.ollama.available && !!catalogRef.current.models.some((item) => item.provider === "ollama" && item.id === modelId)
+        : provider === "openrouter"
+          ? !!stored?.openrouterKeySet
+          : !!stored?.apiKeySet;
     if (!ready) {
       setAgentError(
-        provider === "openrouter"
-          ? "Add an OpenRouter key in Settings, or switch to a free local Ollama model."
-          : "Add a Vercel AI Gateway key in Settings, or switch to a free local Ollama model.",
+        provider === "ollama"
+          ? catalogRef.current?.ollama.available
+            ? "That Ollama model isn't installed. Pull it or choose an installed model in Settings."
+            : "Ollama isn't running. Start it, or choose a hosted model in Settings."
+          : provider === "openrouter"
+            ? "Add an OpenRouter key in Settings, or switch to a free local Ollama model."
+            : "Add a Vercel AI Gateway key in Settings, or switch to a free local Ollama model.",
       );
       return;
     }
@@ -567,6 +617,19 @@ export default function App() {
       const content = other.content.slice(0, room);
       files.push({ name: other.path, content });
       spent += content.length;
+    }
+    for (const extra of extraContext) {
+      if (files.length >= 8) break;
+      if (files.some((file) => file.name === extra)) continue;
+      const room = Math.min(4_000, budget - spent);
+      if (room < 200) break;
+      try {
+        const file = await api.fs.read(extra);
+        files.push({ name: extra, content: file.content.slice(0, room) });
+        spent += Math.min(file.content.length, room);
+      } catch {
+        /* skip unreadable context files */
+      }
     }
 
     const request = agentRequest.trim();
@@ -597,13 +660,15 @@ export default function App() {
         setAgentPlan(result.plan);
         setAgentSummary(result.summary);
         setAgentPhase("review");
+        const first = result.files[0];
+        const before = files.find((file) => file.name === first.fileName)?.content ?? first.content;
         setDiffState({
           kind: "proposal",
-          title: `${baseName(result.fileName)} (Proposed)`,
-          patch: createTwoFilesPatch(result.fileName, result.fileName, tab.content, result.content, "current", "proposed", {
+          title: `${baseName(first.fileName)} (Proposed)`,
+          patch: createTwoFilesPatch(first.fileName, first.fileName, before, first.content, "current", "proposed", {
             context: 3,
           }),
-          filePath: result.fileName,
+          filePath: first.fileName,
         });
       }
       setAgentRequest("");
@@ -611,38 +676,81 @@ export default function App() {
       setAgentError(errorMessage(error));
       setAgentPhase("idle");
     }
-  }, [agentMode, agentRequest]);
+  }, [agentMode, agentRequest, extraContext]);
 
   const acceptProposal = useCallback(async () => {
     if (!proposal) return;
+    const applied: AppliedChange[] = [];
+    const written: { path: string; content: string; mtimeMs: number }[] = [];
+    let failure: unknown = null;
+    for (const file of proposal.files) {
+      try {
+        const tab = tabsRef.current.find((item) => item.path === file.fileName);
+        const before = tab?.content ?? (await api.fs.read(file.fileName)).content;
+        const result = await api.fs.write(file.fileName, file.content);
+        applied.push({ path: file.fileName, before });
+        written.push({ path: file.fileName, content: file.content, mtimeMs: result.mtimeMs });
+      } catch (error) {
+        failure = error;
+        break;
+      }
+    }
+    if (written.length === 0) {
+      setNotice(errorMessage(failure));
+      return;
+    }
+    setTabs((prev) => {
+      let next = prev;
+      for (const entry of written) {
+        const exists = next.some((tab) => tab.path === entry.path);
+        next = exists
+          ? next.map((tab) =>
+              tab.path === entry.path ? { ...tab, content: entry.content, saved: entry.content, mtimeMs: entry.mtimeMs } : tab,
+            )
+          : [...next, { path: entry.path, content: entry.content, saved: entry.content, mtimeMs: entry.mtimeMs }];
+      }
+      return next;
+    });
+    setActivePath(written[0].path);
+    setLastApplied(applied);
+    setDiffState(null);
+    setAgentPlan(null);
+    setAgentSummary(null);
+    setProposal(null);
+    setAgentPhase("done");
+    setSurface("editor");
+    const count = written.length;
+    setAgentResult(
+      failure
+        ? `Applied ${count} of ${proposal.files.length} files. ${errorMessage(failure)}`
+        : `Applied ${count === 1 ? baseName(written[0].path) : `${count} files`}. Review the editor, then commit when ready.`,
+    );
+    if (failure) setNotice(errorMessage(failure));
+    void refreshGit();
+  }, [proposal, refreshGit]);
+
+  const undoAccepted = useCallback(async () => {
+    if (!lastApplied) return;
+    const restored: { path: string; before: string; mtimeMs: number }[] = [];
     try {
-      const result = await api.fs.write(proposal.fileName, proposal.content);
-      setTabs((prev) => {
-        if (prev.some((tab) => tab.path === proposal.fileName)) {
-          return prev.map((tab) =>
-            tab.path === proposal.fileName
-              ? { ...tab, content: proposal.content, saved: proposal.content, mtimeMs: result.mtimeMs }
-              : tab,
-          );
-        }
-        return [
-          ...prev,
-          { path: proposal.fileName, content: proposal.content, saved: proposal.content, mtimeMs: result.mtimeMs },
-        ];
-      });
-      setActivePath(proposal.fileName);
-      setDiffState(null);
-      setAgentPlan(null);
-      setAgentSummary(null);
-      setProposal(null);
-      setAgentPhase("done");
-      setSurface("editor");
-      setAgentResult(`Applied to ${baseName(proposal.fileName)}. Review the editor and commit when ready.`);
-      void refreshGit();
+      for (const change of lastApplied) {
+        const result = await api.fs.write(change.path, change.before);
+        restored.push({ path: change.path, before: change.before, mtimeMs: result.mtimeMs });
+      }
     } catch (error) {
       setNotice(errorMessage(error));
+      return;
     }
-  }, [proposal, refreshGit]);
+    setTabs((prev) =>
+      prev.map((tab) => {
+        const entry = restored.find((item) => item.path === tab.path);
+        return entry ? { ...tab, content: entry.before, saved: entry.before, mtimeMs: entry.mtimeMs } : tab;
+      }),
+    );
+    setLastApplied(null);
+    setAgentResult(`Undid changes to ${restored.length === 1 ? baseName(restored[0].path) : `${restored.length} files`}.`);
+    void refreshGit();
+  }, [lastApplied, refreshGit]);
 
   const discardProposal = useCallback(() => {
     setProposal(null);
@@ -650,32 +758,41 @@ export default function App() {
     setAgentPlan(null);
     setAgentSummary(null);
     setAgentPhase("done");
-    setAgentResult("Proposal discarded. The file on disk is unchanged.");
+    setAgentResult("Proposal discarded. Files on disk are unchanged.");
   }, []);
 
-  const openProposalDiff = useCallback(() => {
-    if (!proposal) return;
-    const tab = tabsRef.current.find((item) => item.path === proposal.fileName);
-    const before = tab ? tab.content : proposal.content;
-    setSurface("editor");
-    setDiffState({
-      kind: "proposal",
-      title: `${baseName(proposal.fileName)} (Proposed)`,
-      patch: createTwoFilesPatch(proposal.fileName, proposal.fileName, before, proposal.content, "current", "proposed", {
-        context: 3,
-      }),
-      filePath: proposal.fileName,
-    });
-  }, [proposal]);
+  const openProposalDiff = useCallback(
+    (target?: string) => {
+      if (!proposal) return;
+      const file = proposal.files.find((item) => item.fileName === target) ?? proposal.files[0];
+      if (!file) return;
+      const tab = tabsRef.current.find((item) => item.path === file.fileName);
+      const before = tab ? tab.content : file.content;
+      setSurface("editor");
+      setDiffState({
+        kind: "proposal",
+        title: `${baseName(file.fileName)} (Proposed)`,
+        patch: createTwoFilesPatch(file.fileName, file.fileName, before, file.content, "current", "proposed", {
+          context: 3,
+        }),
+        filePath: file.fileName,
+      });
+    },
+    [proposal],
+  );
 
   const handleEditorChange = useCallback((value: string) => {
     setTabs((prev) => prev.map((tab) => (tab.path === activeRef.current ? { ...tab, content: value } : tab)));
   }, []);
 
-  const contextNames = useMemo(
-    () => (active ? [active, ...tabs.filter((tab) => tab.path !== active.path)].slice(0, 6).map((tab) => tab.path) : []),
-    [active, tabs],
-  );
+  const contextNames = useMemo(() => {
+    const names = active ? [active, ...tabs.filter((tab) => tab.path !== active.path)].slice(0, 6).map((tab) => tab.path) : [];
+    for (const extra of extraContext) {
+      if (names.length >= 8) break;
+      if (!names.includes(extra)) names.push(extra);
+    }
+    return names;
+  }, [active, tabs, extraContext]);
 
   const settingsChanged = useCallback((next: Settings) => {
     setSettings(next);
@@ -885,7 +1002,7 @@ export default function App() {
     diffState?.kind === "proposal" ? (
       <>
         <button type="button" className="primary-button" onClick={() => void acceptProposal()}>
-          Accept
+          {proposal && proposal.files.length > 1 ? "Accept all" : "Accept"}
         </button>
         <button type="button" className="ghost-button danger" onClick={discardProposal}>
           Discard
@@ -1039,10 +1156,17 @@ export default function App() {
               phase={agentPhase}
               plan={agentPlan}
               summary={agentSummary}
-              fileLabel={proposal ? baseName(proposal.fileName) : null}
+              proposalFiles={proposal?.files ?? []}
+              canUndo={!!lastApplied}
+              onUndo={() => void undoAccepted()}
               resultText={agentResult}
               errorText={agentError}
               contextFiles={contextNames}
+              workspaceFiles={allFiles}
+              root={root?.root ?? null}
+              extraContext={extraContext}
+              onAddContext={addContext}
+              onRemoveContext={removeContext}
               activeFile={activePath}
               lastRequest={lastRequest}
               models={catalog?.models ?? []}
@@ -1081,6 +1205,12 @@ export default function App() {
                       {part}
                     </span>
                   ))}
+                  {lastApplied ? (
+                    <button type="button" className="undo-chip" onClick={() => void undoAccepted()}>
+                      <Undo2 size={11} />
+                      Undo AI edit
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
               <div className="editor-area">
