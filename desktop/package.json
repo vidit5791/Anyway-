@@ -13,6 +13,7 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "package:win": "npm run build && electron-builder --win",
+    "package:mac": "npm run build && electron-builder --mac dmg",
     "package:dir": "npm run build && electron-builder --win --dir",
     "smoke": "node scripts/smoke.mjs"
   },
@@ -49,6 +50,8 @@
     "appId": "com.anyway.editor",
     "productName": "Anyway",
     "artifactName": "Anyway-${version}-${arch}.${ext}",
+    "compression": "normal",
+    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -66,13 +69,29 @@
         { "target": "portable", "arch": ["x64"] }
       ]
     },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "identity": null,
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] }
+      ]
+    },
+    "dmg": {
+      "title": "Anyway ${version}",
+      "artifactName": "Anyway-${version}-${arch}.${ext}"
+    },
     "nsis": {
+      "artifactName": "Anyway-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Anyway"
+    },
+    "portable": {
+      "artifactName": "Anyway-Portable-${version}-${arch}.${ext}"
     }
   }
 }

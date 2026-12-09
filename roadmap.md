@@ -6,6 +6,11 @@
 - [x] Build the Electron desktop app shell with Cursor-style explorer, editor, diff review, terminal, source control, and agent panel.
 - [x] Redesign the desktop app around an agent-first chat home, settings page, light/dark themes, and a free-model catalog (Ollama, OpenRouter free tier, AI Gateway).
 - [x] Verify the packaged Windows app launches, renders, opens folders, and runs commands.
+- [x] Ship review-first agent upgrades: multi-file proposals, undo after accept, @ file-context picker, and workspace search for automatic context.
+- [x] Produce an unsigned NSIS installer and portable Windows build from the current source.
+- [ ] Add Codex-style multi-turn agent conversations with a read-search-edit tool loop.
+- [ ] Add Cursor-style inline edits and tab completion.
+- [ ] Add Qoder-style repo indexing for larger workspaces.
 - [ ] Expand Anyway into separate website pages with shared navigation and footer.
 - [ ] Verify page navigation, direct links and mobile layout.
 - [ ] Test live AI proposals with a Gateway key end to end: generate, review diff, accept to disk, reject without changes.

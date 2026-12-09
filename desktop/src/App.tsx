@@ -34,6 +34,15 @@ type DiffState = { kind: "proposal" | "git"; title: string; patch: string; fileP
 type Surface = "chat" | "editor";
 type AppliedChange = { path: string; before: string };
 
+const RETRIEVAL_STOP_WORDS = new Set([
+  "this", "that", "these", "those", "with", "without", "from", "into", "about", "over", "under",
+  "change", "changes", "update", "updates", "modify", "modifies", "edit", "edits", "fix", "fixes",
+  "file", "files", "code", "line", "lines", "function", "functions", "component", "components",
+  "make", "made", "should", "would", "could", "where", "there", "which", "while", "when", "then",
+  "please", "also", "just", "like", "want", "need", "using", "use", "add", "remove", "rename",
+  "short", "comment", "comments", "above", "below", "around", "some", "more", "less", "very",
+]);
+
 function resolveModel(catalog: ModelCatalog | null, settings: Settings | null): ModelInfo | null {
   if (!settings) return null;
   const models = catalog?.models ?? [];
@@ -606,6 +615,15 @@ export default function App() {
       return;
     }
 
+    const request = agentRequest.trim();
+    setLastRequest(request);
+    setAgentPhase("thinking");
+    setAgentError(null);
+    setAgentResult(null);
+    setProposal(null);
+    setAgentPlan(null);
+    setAgentSummary(null);
+    setDiffState(null);
     const budget = 32_000;
     const primaryContent = tab.content.slice(0, 12_000);
     const files = [{ name: tab.path, content: primaryContent }];
@@ -631,16 +649,32 @@ export default function App() {
         /* skip unreadable context files */
       }
     }
-
-    const request = agentRequest.trim();
-    setLastRequest(request);
-    setAgentPhase("thinking");
-    setAgentError(null);
-    setAgentResult(null);
-    setProposal(null);
-    setAgentPlan(null);
-    setAgentSummary(null);
-    setDiffState(null);
+    const found = new Set(files.map((file) => file.name));
+    const terms = [...new Set(request.toLowerCase().match(/[a-z_][a-z0-9_]{3,}/g) ?? [])]
+      .filter((word) => !RETRIEVAL_STOP_WORDS.has(word))
+      .slice(0, 2);
+    for (const term of terms) {
+      if (files.length >= 8 || budget - spent < 200) break;
+      let hits: SearchResult[] = [];
+      try {
+        hits = await api.fs.search(term);
+      } catch {
+        continue;
+      }
+      const paths = [...new Set(hits.map((hit) => hit.path))].filter((hit) => !found.has(hit)).slice(0, 2);
+      for (const hitPath of paths) {
+        if (files.length >= 8 || budget - spent < 200) break;
+        const room = Math.min(3_000, budget - spent);
+        try {
+          const file = await api.fs.read(hitPath);
+          files.push({ name: hitPath, content: file.content.slice(0, room) });
+          found.add(hitPath);
+          spent += Math.min(file.content.length, room);
+        } catch {
+          /* skip unreadable search hits */
+        }
+      }
+    }
 
     try {
       const result = await api.ai.propose({
