@@ -51,7 +51,6 @@
     "productName": "Anyway",
     "artifactName": "Anyway-${version}-${arch}.${ext}",
     "compression": "normal",
-    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "release",
       "buildResources": "build"
