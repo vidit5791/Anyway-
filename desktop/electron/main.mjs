@@ -128,6 +128,7 @@ function registerIpc(win) {
     }),
   );
   handle("ai:test", (payload) => ai.test(payload));
+  handle("ai:complete", (payload) => ai.complete(payload));
   handle("ai:models", () => ai.models());
 
   handle("settings:get", () => settings.publicSettings());

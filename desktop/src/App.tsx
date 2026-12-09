@@ -576,7 +576,7 @@ export default function App() {
     }
   }, []);
 
-  const submitAgent = useCallback(async () => {
+  const submitAgent = useCallback(async (override?: string) => {
     const tab = tabsRef.current.find((item) => item.path === activeRef.current) ?? null;
     const model = resolveModel(catalogRef.current, settingsRef.current);
     const provider = model?.provider ?? settingsRef.current?.provider ?? "ollama";
@@ -600,12 +600,12 @@ export default function App() {
       );
       return;
     }
-    if (agentRequest.trim().length < 8) {
+    if ((override ?? agentRequest).trim().length < 8) {
       setAgentError("Describe the change in at least 8 characters.");
       return;
     }
 
-    const request = agentRequest.trim();
+    const request = (override ?? agentRequest).trim();
     setLastRequest(request);
     setAgentPhase("thinking");
     setAgentError(null);
@@ -1247,6 +1247,33 @@ export default function App() {
                     value={active.content}
                     onChange={handleEditorChange}
                     onCursor={(line, column) => setCursor({ line, column })}
+                    onInlineEdit={(request, selection) => {
+                      const tab = tabsRef.current.find((item) => item.path === activeRef.current);
+                      if (!tab) return;
+                      const trimmed = selection.trim();
+                      const prompt = trimmed
+                        ? `Apply this change to the selected code in ${baseName(tab.path)}: ${request}\n\nSelected code:\n${trimmed.slice(0, 4_000)}`
+                        : `In ${baseName(tab.path)}: ${request}`;
+                      setSurface("chat");
+                      void submitAgent(prompt);
+                    }}
+                    onComplete={async (prefix) => {
+                      if (!providerReady) return "";
+                      const tab = tabsRef.current.find((item) => item.path === activeRef.current);
+                      const model = resolveModel(catalogRef.current, settingsRef.current);
+                      if (!tab || !model) return "";
+                      try {
+                        const result = await api.ai.complete({
+                          prefix,
+                          filePath: tab.path,
+                          provider: model.provider,
+                          model: model.id,
+                        });
+                        return result.completion;
+                      } catch {
+                        return "";
+                      }
+                    }}
                   />
                 ) : (
                   <div className="editor-empty">

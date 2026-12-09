@@ -137,6 +137,7 @@ export type AnywayApi = {
       model: string;
     }) => Promise<Proposal>;
     onProgress: (callback: (step: AgentStep) => void) => Unsubscribe;
+    complete: (payload: { prefix: string; filePath: string; provider: AiProvider; model: string }) => Promise<{ completion: string }>;
     test: (payload: {
       provider: AiProvider;
       key?: string;

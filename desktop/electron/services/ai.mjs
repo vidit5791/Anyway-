@@ -617,6 +617,80 @@ export async function agentPropose(payload, onStep = () => {}) {
   }
 }
 
+const completeSchema = z.object({
+  prefix: z.string().min(1).max(4_000),
+  filePath: z.string().max(400),
+});
+
+export async function complete(payload) {
+  const input = completeSchema.parse(payload ?? {});
+  const provider = payload?.provider ?? "gateway";
+  const model = String(payload?.model ?? "");
+  const system =
+    "You are a code completion engine. Continue the code exactly where it stops. Reply with the code to insert only, no explanations, no markdown fences, at most three lines. Reply with an empty string if unsure.";
+  const user = JSON.stringify({ file: input.filePath, before: input.prefix });
+  try {
+    let text = "";
+    if (provider === "gateway") {
+      const apiKey = getApiKey();
+      if (!apiKey) return { completion: "" };
+      const gateway = createGateway({ apiKey });
+      const result = await generateText({
+        model: gateway(model || GATEWAY_MODEL),
+        system,
+        prompt: user,
+        maxRetries: 0,
+        maxOutputTokens: 120,
+      });
+      text = result.text;
+    } else if (provider === "openrouter") {
+      const apiKey = getProviderKey("openrouter");
+      if (!apiKey) return { completion: "" };
+      const result = await fetchJson(`${OPENROUTER_URL}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "X-Title": "Anyway" },
+        body: JSON.stringify({
+          model: model || "qwen/qwen3-coder:free",
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          temperature: 0,
+          max_tokens: 120,
+        }),
+      }, 15_000);
+      text = result?.choices?.[0]?.message?.content ?? "";
+    } else {
+      const url = publicSettings().ollamaUrl || DEFAULT_OLLAMA_URL;
+      const result = await fetchJson(`${url}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: model || "qwen2.5-coder:1.5b",
+          stream: false,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          options: { temperature: 0, num_predict: 80 },
+        }),
+      }, 15_000);
+      text = result?.message?.content ?? "";
+    }
+    const cleaned = String(text ?? "")
+      .replace(/```[a-z]*\n?/gi, "")
+      .replace(/```/g, "")
+      .split("\n")
+      .slice(0, 3)
+      .join("\n")
+      .slice(0, 300)
+      .trimEnd();
+    return { completion: cleaned };
+  } catch {
+    return { completion: "" };
+  }
+}
+
 export async function test(payload) {
   const provider = payload?.provider ?? publicSettings().provider;
   const key = String(payload?.key ?? "").trim();
