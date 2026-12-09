@@ -17,13 +17,15 @@
   --accent-strong: #2c58d6;
   --accent-soft: #e9eefe;
   --accent-text: #2b57c8;
+  --secondary: #273252;
+  --secondary-foreground: #ffffff;
   --green: #2f9e5f;
   --green-soft: #e7f5ec;
   --red: #cf4444;
   --red-soft: #fdecec;
   --yellow: #b7791f;
-  --inverse-bg: #1d1d20;
-  --inverse-text: #ffffff;
+  --inverse-bg: var(--secondary);
+  --inverse-text: var(--secondary-foreground);
   --composer-shadow: 0 1px 2px rgb(24 24 20 / 0.04), 0 12px 34px rgb(24 24 20 / 0.07);
   --menu-shadow: 0 14px 36px rgb(20 20 16 / 0.16);
   --editor-font-size: 13px;
@@ -74,6 +76,8 @@
   --accent-strong: #3f7ce8;
   --accent-soft: #1e2c48;
   --accent-text: #8ab4ff;
+  --secondary: #273252;
+  --secondary-foreground: #ffffff;
   --green: #63c08a;
   --green-soft: #1d2f24;
   --red: #f08a86;
