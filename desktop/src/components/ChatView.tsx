@@ -32,6 +32,7 @@ type Props = {
   phase: Phase;
   plan: string[] | null;
   summary: string | null;
+  steps: string[];
   proposalFiles: ProposedFile[];
   canUndo: boolean;
   onUndo: () => void;
@@ -171,10 +172,19 @@ export function ChatView(props: Props) {
             ) : null}
 
             {busy ? (
-              <div className="chat-working">
-                <Loader2 size={15} className="spin" />
-                <span>{props.mode === "Plan" ? "Building a plan" : "Drafting a change"} with {props.selectedModel?.name ?? "the model"}…</span>
-              </div>
+              <>
+                <div className="chat-working">
+                  <Loader2 size={15} className="spin" />
+                  <span>{props.mode === "Plan" ? "Building a plan" : "Drafting a change"} with {props.selectedModel?.name ?? "the model"}…</span>
+                </div>
+                {props.steps.length ? (
+                  <ul className="agent-steps">
+                    {props.steps.map((step, index) => (
+                      <li key={`${index}-${step}`}>{step}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
             ) : null}
 
             {props.errorText ? <div className="agent-error">{props.errorText}</div> : null}

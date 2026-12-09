@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("anyway", {
     write: (filePath, content) => invoke("fs:write", filePath, content),
     create: (parent, name, type) => invoke("fs:create", parent, name, type),
     search: (query) => invoke("fs:search", query),
+    rank: (query, limit) => invoke("fs:rank", query, limit),
     onChanged: (callback) => listen("fs:changed", callback),
   },
   git: {
@@ -47,8 +48,10 @@ contextBridge.exposeInMainWorld("anyway", {
   },
   ai: {
     propose: (payload) => invoke("ai:propose", payload),
+    agent: (payload) => invoke("ai:agent", payload),
     test: (payload) => invoke("ai:test", payload),
     models: () => invoke("ai:models"),
+    onProgress: (callback) => listen("ai:progress", callback),
   },
   settings: {
     get: () => invoke("settings:get"),

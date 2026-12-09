@@ -30,6 +30,10 @@ export type Proposal = {
 
 export type SearchResult = { path: string; relative: string; line: number; text: string };
 
+export type RankedFile = { path: string; relative: string; score: number };
+
+export type AgentStep = { kind: "read" | "search" | "list" | "note"; label: string };
+
 export type Theme = "light" | "dark" | "system";
 export type AiProvider = "ollama" | "openrouter" | "gateway";
 
@@ -100,6 +104,7 @@ export type AnywayApi = {
     write: (filePath: string, content: string) => Promise<{ mtimeMs: number }>;
     create: (parent: string, name: string, type: "file" | "dir") => Promise<{ path: string; type: string }>;
     search: (query: string) => Promise<SearchResult[]>;
+    rank: (query: string, limit?: number) => Promise<RankedFile[]>;
     onChanged: (callback: () => void) => Unsubscribe;
   };
   git: {
@@ -123,6 +128,15 @@ export type AnywayApi = {
       provider: AiProvider;
       model: string;
     }) => Promise<Proposal>;
+    agent: (payload: {
+      request: string;
+      mode: "Agent" | "Plan";
+      activeFile: string;
+      files: { name: string; content: string }[];
+      provider: AiProvider;
+      model: string;
+    }) => Promise<Proposal>;
+    onProgress: (callback: (step: AgentStep) => void) => Unsubscribe;
     test: (payload: {
       provider: AiProvider;
       key?: string;

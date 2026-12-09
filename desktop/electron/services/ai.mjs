@@ -2,6 +2,7 @@ import { createGateway } from "@ai-sdk/gateway";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { getApiKey, getProviderKey, publicSettings } from "./settings.mjs";
+import * as files from "./files.mjs";
 
 const GATEWAY_MODEL = "openai/gpt-5.3-codex";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1";
@@ -412,6 +413,207 @@ export async function propose(payload) {
     return { ...output, model: model || GATEWAY_MODEL };
   } catch (error) {
     throw new Error(describeError(error, provider));
+  }
+}
+
+function agentSystemPrompt(mode, hasFiles) {
+  return `${systemPrompt(mode, hasFiles)} You may inspect the workspace before proposing. Reply with exactly one JSON object per turn:
+- {"action":"read","path":"relative/path"} to open a file (at most 4 reads)
+- {"action":"search","query":"text"} to find matches (at most 3 searches)
+- {"action":"list","path":"relative/dir"} to list a folder (at most 2 listings)
+- {"action":"final","summary":"one sentence","plan":["step"],"files":[{"fileName":"exact path from the files you read or were given","content":"complete new content"}]}
+Use read/search/list only when the attached files are not enough. In Plan mode return an empty files array. Never wrap the JSON in markdown fences.`;
+}
+
+function stepPrompt(input, observations) {
+  const budget = 24_000;
+  let spent = 0;
+  const attached = [];
+  for (const file of input.files) {
+    const room = Math.min(6_000, budget - spent);
+    if (room < 400) break;
+    attached.push({ name: file.name, content: file.content.slice(0, room) });
+    spent += Math.min(file.content.length, room);
+  }
+  return JSON.stringify({
+    mode: input.mode,
+    request: input.request,
+    activeFile: input.activeFile,
+    files: attached,
+    observations,
+    nextStep: "Return one JSON action object.",
+  });
+}
+
+function parseAgentAction(text) {
+  const raw = String(text ?? "")
+    .replace(/```(?:json)?/gi, "")
+    .trim();
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("The model did not return a JSON step.");
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new Error("The model returned malformed JSON for its step.");
+  }
+  const action = String(parsed.action ?? (parsed.files || parsed.plan || parsed.summary ? "final" : "")).toLowerCase();
+  return { ...parsed, action };
+}
+
+function addObservation(list, text) {
+  const clean = String(text ?? "");
+  list.push(clean.length > 8_000 ? `${clean.slice(0, 8_000)}\n… truncated` : clean);
+  let total = list.reduce((sum, item) => sum + item.length, 0);
+  while (total > 20_000 && list.length > 1) total -= list.shift().length;
+}
+
+async function chatStep(provider, model, system, prompt) {
+  if (provider === "gateway") {
+    const apiKey = getApiKey();
+    if (!apiKey) throw new Error("Add your Vercel AI Gateway key in Settings to use this model.");
+    const gateway = createGateway({ apiKey });
+    const { text } = await generateText({
+      model: gateway(model || GATEWAY_MODEL),
+      system,
+      prompt,
+      maxRetries: 0,
+      maxOutputTokens: 2_048,
+    });
+    return text;
+  }
+  if (provider === "openrouter") {
+    const apiKey = getProviderKey("openrouter");
+    if (!apiKey) throw new Error("Add your OpenRouter key in Settings to use free hosted models.");
+    const body = {
+      model: model || "qwen/qwen3-coder:free",
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.2,
+      max_tokens: 2_048,
+      response_format: { type: "json_object" },
+    };
+    const headers = {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "X-Title": "Anyway",
+    };
+    let result;
+    try {
+      result = await fetchJson(`${OPENROUTER_URL}/chat/completions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      }, 75_000);
+    } catch (error) {
+      if (!/response_format|json mode|structured/i.test(String(error?.message ?? error))) throw error;
+      delete body.response_format;
+      result = await fetchJson(`${OPENROUTER_URL}/chat/completions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      }, 75_000);
+    }
+    return result?.choices?.[0]?.message?.content;
+  }
+  const url = publicSettings().ollamaUrl || DEFAULT_OLLAMA_URL;
+  const result = await fetchJson(`${url}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: model || "qwen2.5-coder:1.5b",
+      stream: false,
+      format: "json",
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: prompt },
+      ],
+      options: { temperature: 0 },
+    }),
+  }, 75_000);
+  return result?.message?.content;
+}
+
+export async function agentPropose(payload, onStep = () => {}) {
+  const input = inputSchema.parse(payload);
+  const provider = payload?.provider ?? "gateway";
+  const model = String(payload?.model ?? "");
+  const collected = new Map(input.files.map((file) => [file.name, file.content]));
+  const observations = [];
+  let reads = 0;
+  let searches = 0;
+  let listings = 0;
+  const started = Date.now();
+  try {
+    for (let turn = 0; turn < 5; turn++) {
+      if (Date.now() - started > 100_000) throw new Error("The agent took too long to research the workspace.");
+      const step = parseAgentAction(
+        await chatStep(provider, model, agentSystemPrompt(input.mode, input.files.length > 0), stepPrompt(input, observations)),
+      );
+      if (step.action === "read" && reads < 4) {
+        reads++;
+        const target = String(step.path ?? "");
+        try {
+          const file = await files.readForAgent(target);
+          if (!collected.has(file.name)) collected.set(file.name, file.content);
+          onStep({ kind: "read", label: `Reading ${file.relative}` });
+          addObservation(observations, `FILE ${file.relative}\n${file.content}`);
+        } catch (error) {
+          onStep({ kind: "read", label: `Reading ${target || "a file"}` });
+          addObservation(observations, `ERROR reading ${target}: ${String(error?.message ?? error)}`);
+        }
+        continue;
+      }
+      if (step.action === "search" && searches < 3) {
+        searches++;
+        const query = String(step.query ?? "").trim();
+        onStep({ kind: "search", label: `Searching for “${query}”` });
+        try {
+          const hits = (await files.search(query)).slice(0, 12);
+          addObservation(
+            observations,
+            hits.length
+              ? `MATCHES for ${query}\n${hits.map((hit) => `${hit.relative}:${hit.line} ${hit.text}`).join("\n")}`
+              : `No matches for ${query}.`,
+          );
+        } catch (error) {
+          addObservation(observations, `ERROR searching: ${String(error?.message ?? error)}`);
+        }
+        continue;
+      }
+      if (step.action === "list" && listings < 2) {
+        listings++;
+        const target = String(step.path ?? "");
+        onStep({ kind: "list", label: `Listing ${target || "the project root"}` });
+        try {
+          const entries = await files.listForAgent(target);
+          addObservation(observations, `ENTRIES in ${target || "."}\n${entries.join("\n")}`);
+        } catch (error) {
+          addObservation(observations, `ERROR listing ${target}: ${String(error?.message ?? error)}`);
+        }
+        continue;
+      }
+      const merged = [...input.files];
+      for (const [name, content] of collected) {
+        if (!merged.some((file) => file.name === name)) merged.push({ name, content });
+      }
+      return parseProposal(JSON.stringify(step), { ...input, files: merged.slice(0, 8) });
+    }
+    throw new Error("The agent ran out of research steps without proposing a change. Try a more specific request.");
+  } catch (error) {
+    onStep({ kind: "note", label: "Switching to a direct proposal" });
+    const merged = [...input.files];
+    for (const [name, content] of collected) {
+      if (!merged.some((file) => file.name === name)) merged.push({ name, content });
+    }
+    try {
+      return await propose({ ...payload, files: merged.slice(0, 8) });
+    } catch {
+      throw new Error(describeError(error, provider));
+    }
   }
 }
 

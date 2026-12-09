@@ -34,15 +34,6 @@ type DiffState = { kind: "proposal" | "git"; title: string; patch: string; fileP
 type Surface = "chat" | "editor";
 type AppliedChange = { path: string; before: string };
 
-const RETRIEVAL_STOP_WORDS = new Set([
-  "this", "that", "these", "those", "with", "without", "from", "into", "about", "over", "under",
-  "change", "changes", "update", "updates", "modify", "modifies", "edit", "edits", "fix", "fixes",
-  "file", "files", "code", "line", "lines", "function", "functions", "component", "components",
-  "make", "made", "should", "would", "could", "where", "there", "which", "while", "when", "then",
-  "please", "also", "just", "like", "want", "need", "using", "use", "add", "remove", "rename",
-  "short", "comment", "comments", "above", "below", "around", "some", "more", "less", "very",
-]);
-
 function resolveModel(catalog: ModelCatalog | null, settings: Settings | null): ModelInfo | null {
   if (!settings) return null;
   const models = catalog?.models ?? [];
@@ -96,6 +87,7 @@ export default function App() {
   const [agentSummary, setAgentSummary] = useState<string | null>(null);
   const [agentResult, setAgentResult] = useState<string | null>(null);
   const [agentError, setAgentError] = useState<string | null>(null);
+  const [agentSteps, setAgentSteps] = useState<string[]>([]);
   const [lastRequest, setLastRequest] = useState<string | null>(null);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const [quickOpen, setQuickOpen] = useState(false);
@@ -154,6 +146,8 @@ export default function App() {
       .then((next) => setSettings(next))
       .catch(() => {});
   }, [catalog, settings, selectedModel]);
+
+  useEffect(() => api.ai.onProgress((step) => setAgentSteps((prev) => [...prev.slice(-5), step.label])), []);
 
   useEffect(() => {
     if (!notice) return;
@@ -619,6 +613,7 @@ export default function App() {
     setProposal(null);
     setAgentPlan(null);
     setAgentSummary(null);
+    setAgentSteps([]);
     setDiffState(null);
     const budget = 32_000;
     const files: { name: string; content: string }[] = [];
@@ -650,34 +645,23 @@ export default function App() {
       }
     }
     const found = new Set(files.map((file) => file.name));
-    const terms = [...new Set(request.toLowerCase().match(/[a-z_][a-z0-9_]{3,}/g) ?? [])]
-      .filter((word) => !RETRIEVAL_STOP_WORDS.has(word))
-      .slice(0, 2);
-    for (const term of terms) {
+    const ranked = await api.fs.rank(request, 4).catch(() => []);
+    for (const hit of ranked) {
       if (files.length >= 8 || budget - spent < 200) break;
-      let hits: SearchResult[] = [];
+      if (found.has(hit.path)) continue;
+      const room = Math.min(3_000, budget - spent);
       try {
-        hits = await api.fs.search(term);
+        const file = await api.fs.read(hit.path);
+        files.push({ name: hit.path, content: file.content.slice(0, room) });
+        found.add(hit.path);
+        spent += Math.min(file.content.length, room);
       } catch {
-        continue;
-      }
-      const paths = [...new Set(hits.map((hit) => hit.path))].filter((hit) => !found.has(hit)).slice(0, 2);
-      for (const hitPath of paths) {
-        if (files.length >= 8 || budget - spent < 200) break;
-        const room = Math.min(3_000, budget - spent);
-        try {
-          const file = await api.fs.read(hitPath);
-          files.push({ name: hitPath, content: file.content.slice(0, room) });
-          found.add(hitPath);
-          spent += Math.min(file.content.length, room);
-        } catch {
-          /* skip unreadable search hits */
-        }
+        /* skip unreadable index hits */
       }
     }
 
     try {
-      const result = await api.ai.propose({
+      const result = await api.ai.agent({
         request,
         mode: agentMode,
         activeFile: tab?.path ?? "",
@@ -1195,6 +1179,7 @@ export default function App() {
               phase={agentPhase}
               plan={agentPlan}
               summary={agentSummary}
+              steps={agentSteps}
               proposalFiles={proposal?.files ?? []}
               canUndo={!!lastApplied}
               onUndo={() => void undoAccepted()}

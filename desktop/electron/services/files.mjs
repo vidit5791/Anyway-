@@ -211,3 +211,92 @@ export async function search(query) {
   await walk(activeRoot, 0);
   return results;
 }
+
+const AGENT_READ_CAP = 20_000;
+const INDEX_FILE_CAP = 200 * 1024;
+const INDEX_FILE_LIMIT = 2_000;
+
+export async function readForAgent(filePath) {
+  const target = assertInside(path.isAbsolute(filePath) ? filePath : path.join(activeRoot, String(filePath ?? "")));
+  const stat = await fs.stat(target).catch(() => null);
+  if (!stat?.isFile()) throw new Error(`No file at ${filePath}. Try list or search first.`);
+  if (stat.size > MAX_SEARCH_FILE)
+    throw new Error(`${filePath} is ${Math.round(stat.size / 1024)} KB, too large to inspect.`);
+  const buffer = await fs.readFile(target);
+  if (buffer.includes(0)) throw new Error(`${filePath} looks binary and cannot be read.`);
+  return {
+    name: target,
+    relative: path.relative(activeRoot, target).split(path.sep).join("/"),
+    content: buffer.toString("utf8").slice(0, AGENT_READ_CAP),
+  };
+}
+
+export async function listForAgent(dirPath) {
+  const target = assertInside(path.isAbsolute(dirPath) ? dirPath : path.join(activeRoot, String(dirPath ?? "")));
+  const entries = await fs.readdir(target, { withFileTypes: true });
+  return entries
+    .filter((entry) => !IGNORED.has(entry.name))
+    .slice(0, 200)
+    .map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name));
+}
+
+export async function rankFiles(query, limit = 4) {
+  if (!activeRoot) return [];
+  const terms = [...new Set(String(query ?? "").toLowerCase().match(/[a-z_][a-z0-9_-]{2,}/g) ?? [])].slice(0, 6);
+  if (!terms.length) return [];
+  const scored = [];
+  let visited = 0;
+  async function walk(dir, depth) {
+    if (depth > 12 || visited >= INDEX_FILE_LIMIT) return;
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (IGNORED.has(entry.name) || entry.name.startsWith(".")) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full, depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || visited >= INDEX_FILE_LIMIT) continue;
+      visited++;
+      let stat;
+      try {
+        stat = await fs.stat(full);
+      } catch {
+        continue;
+      }
+      if (stat.size === 0 || stat.size > INDEX_FILE_CAP) continue;
+      let text;
+      try {
+        const buffer = await fs.readFile(full);
+        if (buffer.includes(0)) continue;
+        text = buffer.toString("utf8").toLowerCase();
+      } catch {
+        continue;
+      }
+      const name = entry.name.toLowerCase();
+      let score = 0;
+      for (const term of terms) {
+        if (name.includes(term)) score += 8;
+        let hits = 0;
+        let from = 0;
+        while (hits < 8) {
+          const at = text.indexOf(term, from);
+          if (at < 0) break;
+          hits++;
+          from = at + term.length;
+        }
+        score += hits;
+      }
+      if (score > 0)
+        scored.push({ path: full, relative: path.relative(activeRoot, full).split(path.sep).join("/"), score });
+    }
+  }
+  await walk(activeRoot, 0);
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit);
+}

@@ -72,7 +72,7 @@ function registerIpc(win) {
   };
   files.setChangeHandler(() => send("fs:changed"));
 
-  const handle = (channel, fn) => ipcMain.handle(channel, async (_event, ...args) => fn(...args));
+  const handle = (channel, fn) => ipcMain.handle(channel, async (event, ...args) => fn(...args, event));
 
   handle("window:minimize", () => win.minimize());
   handle("window:toggleMaximize", () => {
@@ -108,6 +108,7 @@ function registerIpc(win) {
   handle("fs:write", (filePath, content) => files.writeFile(filePath, content));
   handle("fs:create", (parent, name, type) => files.createEntry(parent, name, type));
   handle("fs:search", (query) => files.search(query));
+  handle("fs:rank", (query, limit) => files.rankFiles(query, limit));
 
   handle("git:status", () => git.status());
   handle("git:diff", (filePath, staged) => git.diff(filePath, staged));
@@ -121,6 +122,11 @@ function registerIpc(win) {
   handle("term:stop", () => terminal.stop());
 
   handle("ai:propose", (payload) => ai.propose(payload));
+  handle("ai:agent", (payload, event) =>
+    ai.agentPropose(payload, (step) => {
+      if (!event.sender.isDestroyed()) event.sender.send("ai:progress", step);
+    }),
+  );
   handle("ai:test", (payload) => ai.test(payload));
   handle("ai:models", () => ai.models());
 
