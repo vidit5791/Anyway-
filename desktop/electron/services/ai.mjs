@@ -604,6 +604,8 @@ export async function agentPropose(payload, onStep = () => {}) {
     }
     throw new Error("The agent ran out of research steps without proposing a change. Try a more specific request.");
   } catch (error) {
+    const message = String(error?.message ?? error);
+    if (/took too long/.test(message)) throw new Error(describeError(error, provider));
     onStep({ kind: "note", label: "Switching to a direct proposal" });
     const merged = [...input.files];
     for (const [name, content] of collected) {
