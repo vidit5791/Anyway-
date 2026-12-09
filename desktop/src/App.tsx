@@ -583,11 +583,7 @@ export default function App() {
   }, []);
 
   const submitAgent = useCallback(async () => {
-    const tab = tabsRef.current.find((item) => item.path === activeRef.current);
-    if (!tab) {
-      setAgentError("Open a file before asking the agent.");
-      return;
-    }
+    const tab = tabsRef.current.find((item) => item.path === activeRef.current) ?? null;
     const model = resolveModel(catalogRef.current, settingsRef.current);
     const provider = model?.provider ?? settingsRef.current?.provider ?? "ollama";
     const modelId = model?.id ?? settingsRef.current?.model ?? "qwen2.5-coder:7b";
@@ -625,16 +621,20 @@ export default function App() {
     setAgentSummary(null);
     setDiffState(null);
     const budget = 32_000;
-    const primaryContent = tab.content.slice(0, 12_000);
-    const files = [{ name: tab.path, content: primaryContent }];
-    let spent = primaryContent.length;
-    for (const other of tabsRef.current.filter((item) => item.path !== tab.path)) {
-      if (files.length >= 6) break;
-      const room = Math.min(4_000, budget - spent);
-      if (room < 200) break;
-      const content = other.content.slice(0, room);
-      files.push({ name: other.path, content });
-      spent += content.length;
+    const files: { name: string; content: string }[] = [];
+    let spent = 0;
+    if (tab) {
+      const primaryContent = tab.content.slice(0, 12_000);
+      files.push({ name: tab.path, content: primaryContent });
+      spent += primaryContent.length;
+      for (const other of tabsRef.current.filter((item) => item.path !== tab.path)) {
+        if (files.length >= 6) break;
+        const room = Math.min(4_000, budget - spent);
+        if (room < 200) break;
+        const content = other.content.slice(0, room);
+        files.push({ name: other.path, content });
+        spent += content.length;
+      }
     }
     for (const extra of extraContext) {
       if (files.length >= 8) break;
@@ -680,12 +680,17 @@ export default function App() {
       const result = await api.ai.propose({
         request,
         mode: agentMode,
-        activeFile: tab.path,
+        activeFile: tab?.path ?? "",
         files,
         provider,
         model: modelId,
       });
-      if (agentMode === "Plan") {
+      if (result.files.length === 0) {
+        setProposal(null);
+        setAgentPlan(result.plan);
+        setAgentSummary(result.summary);
+        setAgentPhase("done");
+      } else if (agentMode === "Plan") {
         setAgentPlan(result.plan);
         setAgentSummary(result.summary);
         setAgentPhase("done");

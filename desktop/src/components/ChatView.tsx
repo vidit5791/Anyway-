@@ -96,7 +96,7 @@ export function ChatView(props: Props) {
   };
 
   const busy = props.phase === "thinking";
-  const canSubmit = props.request.trim().length >= 8 && !!props.activeFile && !busy && props.ready;
+  const canSubmit = props.request.trim().length >= 8 && !busy && props.ready;
   const empty =
     props.phase === "idle" && !props.lastRequest && !props.resultText && !props.errorText && !props.plan;
 
@@ -423,7 +423,9 @@ export function ChatView(props: Props) {
             {props.providerNote} <span>Open settings</span>
           </button>
         ) : null}
-        {!props.activeFile ? <div className="composer-hint">Open a file from the sidebar to give the agent context.</div> : null}
+        {props.activeFile ? null : (
+          <div className="composer-hint">Ask a question now, or open a file so the agent can propose edits.</div>
+        )}
       </div>
 
       {pickerOpen ? (
