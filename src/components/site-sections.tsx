@@ -191,7 +191,11 @@ const faqs = [
   ],
   [
     "Which platforms are supported?",
-    "On Windows, install Anyway as a browser-managed app from Microsoft Edge. A standalone .exe installer and native desktop builds are not available yet.",
+    "On Windows, install Anyway as a browser-managed app from Microsoft Edge. A standalone .exe installer and native desktop builds are not published yet.",
+  ],
+  [
+    "Is there a desktop app?",
+    "A desktop shell is in development with an agent research loop, inline edits, tab completion and ranked file context. Its builds are unsigned and not published yet, so the browser-managed install remains the supported route.",
   ],
   [
     "Does it work with my existing tools?",
